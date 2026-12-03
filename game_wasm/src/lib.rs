@@ -1,6 +1,11 @@
 mod linalg;
+mod sprite;
+mod animation;
 
 use linalg::{trainer_can_see, Vec2};
+use sprite::SpriteSheet;
+use animation::Animation;
+
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -10,6 +15,14 @@ const BTN_UP: u8 = 1 << 0;
 const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
+
+// Konfigurasi sprite player
+const PLAYER_FRAME_WIDTH: usize = 64;
+const PLAYER_FRAME_HEIGHT: usize = 80;
+const PLAYER_SCALE: f32 = 0.3;
+
+const PLAYER_IDLE_PNG: &[u8] =
+    include_bytes!("../../assets/characters/players/idle.png");
 
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es
 const MAP: [[u8; 15]; 10] = [
@@ -42,12 +55,20 @@ pub struct GameEngine {
     trainer_dir: Vec2,
     spotted: bool,
     input_mask: u8,
+
+     // Properti sprite dan animasi
+    player_sprite: SpriteSheet,
+    player_animation: Animation,
 }
 
 #[wasm_bindgen]
 impl GameEngine {
     #[wasm_bindgen(constructor)]
     pub fn new(pos_x: f32, pos_y: f32) -> Self {
+        
+        let player_sprite = SpriteSheet::from_png(PLAYER_IDLE_PNG)
+            .expect("Gagal memuat player idle sprite");
+
         let mut engine = Self {
             buffer: vec![0; WIDTH * HEIGHT * 4],
             player_pos: Vec2::new(pos_x, pos_y),
@@ -56,6 +77,8 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
+            player_sprite,
+            player_animation: Animation::new(4, 0.1),
         };
         engine.render();
         engine
@@ -81,40 +104,63 @@ impl GameEngine {
         self.player_pos.y
     }
 
-    pub fn update(&mut self) {
+    pub fn update(&mut self, dt: f32) {
+        // Update animasi idle
+        self.player_animation.update(dt);
+
         let mut input = Vec2::new(0.0, 0.0);
+
         if self.input_mask & BTN_UP != 0 {
             input.y -= 1.0;
         }
+
         if self.input_mask & BTN_DOWN != 0 {
             input.y += 1.0;
         }
+
         if self.input_mask & BTN_LEFT != 0 {
             input.x -= 1.0;
         }
+
         if self.input_mask & BTN_RIGHT != 0 {
             input.x += 1.0;
         }
 
-        let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
+        let tile = self.tile_at(
+            self.player_pos.x + 8.0,
+            self.player_pos.y + 8.0
+        );
+
         if tile == 2 {
             if input.norm() > 0.0 {
                 let target = input.normalize().scale(1.6);
-                self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
+
+                self.player_vel = self.player_vel.add(
+                    target.sub(self.player_vel).scale(0.1)
+                );
             }
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
 
         let mut next = self.player_pos.add(self.player_vel);
+
         if self.hits_wall(next.x, self.player_pos.y) {
-            self.player_vel = self.player_vel.slide_along_wall(Vec2::new(1.0, 0.0));
+            self.player_vel = self.player_vel.slide_along_wall(
+                Vec2::new(1.0, 0.0)
+            );
+
             next.x = self.player_pos.x;
         }
+
         if self.hits_wall(next.x, next.y) {
-            self.player_vel = self.player_vel.slide_along_wall(Vec2::new(0.0, 1.0));
+            self.player_vel = self.player_vel.slide_along_wall(
+                Vec2::new(0.0, 1.0)
+            );
+
             next.y = self.player_pos.y;
         }
+
         self.player_pos = next;
 
         self.spotted = trainer_can_see(
@@ -124,6 +170,7 @@ impl GameEngine {
             72.0,
             60.0,
         );
+
         self.render();
     }
 
@@ -182,12 +229,47 @@ impl GameEngine {
             self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
             self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
         }
-        self.draw_rect(
-            self.player_pos.x as i32 + 2,
-            self.player_pos.y as i32 + 2,
-            12,
-            12,
-            [225, 55, 55, 255],
+        self.draw_player_sprite();
+    }
+
+    fn draw_player_sprite(&mut self) {
+       // Titik tengah karakter berdasarkan area non-transparan.
+        const SPRITE_CENTER_X: f32 = 38.5;
+
+        // Posisi kaki karakter dalam satu frame.
+        const SPRITE_FEET_Y: f32 = 70.0;
+
+        // Hitbox tetap 16x16.
+        const HITBOX_WIDTH: f32 = 16.0;
+        const HITBOX_HEIGHT: f32 = 16.0;
+
+        // Pusat horizontal hitbox.
+        let hitbox_center_x =
+            self.player_pos.x + HITBOX_WIDTH / 2.0;
+
+        // Bagian bawah hitbox.
+        let hitbox_bottom =
+            self.player_pos.y + HITBOX_HEIGHT;
+
+        // Sesuaikan gambar dengan titik tengah dan kaki.
+        let draw_x = (
+            hitbox_center_x - SPRITE_CENTER_X * PLAYER_SCALE
+        ).round() as i32;
+
+        let draw_y = (
+            hitbox_bottom - SPRITE_FEET_Y * PLAYER_SCALE
+        ).round() as i32;
+
+        self.player_sprite.draw_frame(
+            &mut self.buffer,
+            WIDTH,
+            HEIGHT,
+            self.player_animation.current_frame,
+            PLAYER_FRAME_WIDTH,
+            PLAYER_FRAME_HEIGHT,
+            draw_x,
+            draw_y,
+            PLAYER_SCALE,
         );
     }
 }

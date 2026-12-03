@@ -149,26 +149,60 @@
 
         const ctx = document.getElementById('gba').getContext('2d');
 
-        function loop() {
-          try {
-            engine.set_input(mask);
-            engine.update();
-            const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
-            ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
-            const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-            statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText}`;
-            hudEl.style.color = engine.is_spotted() ? '#f7768e' : '#a9b1d6';
-            hudEl.textContent = engine.is_spotted()
-              ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-              : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)';
-            animId = requestAnimationFrame(loop);
-          } catch (err) {
-            hudEl.style.color = '#f7768e';
-            hudEl.textContent = 'Eksekusi WASM terhenti. Periksa konsol peramban dan jalankan cargo test untuk memeriksa fungsi todo!() di game_wasm/src/linalg.rs.';
-            console.error(err);
-            if (animId) cancelAnimationFrame(animId);
-          }
+        let lastFrameTime = 0;
+
+        function loop(timestamp) {
+            try {
+                // Hitung delta time dalam detik
+                const dt = lastFrameTime === 0
+                    ? 1 / 60
+                    : Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+
+                lastFrameTime = timestamp;
+
+                engine.set_input(mask);
+                engine.update(dt);
+
+                const px = new Uint8ClampedArray(
+                    wasm.memory.buffer,
+                    engine.get_buffer_ptr(),
+                    240 * 160 * 4
+                );
+
+                ctx.putImageData(
+                    new ImageData(px, 240, 160),
+                    0,
+                    0
+                );
+
+                const posText =
+                    `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
+
+                statusEl.textContent =
+                    `ID pengguna: ${userId} | Posisi: ${posText}`;
+
+                hudEl.style.color = engine.is_spotted()
+                    ? '#f7768e'
+                    : '#a9b1d6';
+
+                hudEl.textContent = engine.is_spotted()
+                    ? '⚠️ TERDETEKSI OLEH TRAINER!'
+                    : 'Gerak: WASD atau tombol panah';
+
+                animId = requestAnimationFrame(loop);
+
+            } catch (err) {
+                console.error(err);
+
+                hudEl.textContent = 'Terjadi kesalahan pada game.';
+
+                if (animId) {
+                    cancelAnimationFrame(animId);
+                }
+            }
         }
+
+        animId = requestAnimationFrame(loop);
 
         animId = requestAnimationFrame(loop);
       } catch (err) {
