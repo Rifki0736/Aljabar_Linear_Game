@@ -16,13 +16,31 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// Konfigurasi sprite player
-const PLAYER_FRAME_WIDTH: usize = 64;
-const PLAYER_FRAME_HEIGHT: usize = 80;
+// Idle
+const PLAYER_IDLE_FRAME_WIDTH: usize = 64;
+const PLAYER_IDLE_FRAME_HEIGHT: usize = 80;
+const PLAYER_IDLE_CENTER_X: f32 = 38.5;
+const PLAYER_IDLE_FEET_Y: f32 = 70.0;
+
+// Run
+const PLAYER_RUN_FRAME_WIDTH: usize = 80;
+const PLAYER_RUN_FRAME_HEIGHT: usize = 80;
+const PLAYER_RUN_CENTER_X: f32 = 44.5;
+const PLAYER_RUN_FEET_Y: f32 = 67.0;
+
+
 const PLAYER_SCALE: f32 = 0.3;
+
+const PLAYER_IDLE_FRAMES: usize = 4;
+const PLAYER_IDLE_DURATION: f32 = 0.1;
+const PLAYER_RUN_FRAMES: usize = 8;
+const PLAYER_RUN_DURATION: f32 = 0.08;
 
 const PLAYER_IDLE_PNG: &[u8] =
     include_bytes!("../../assets/characters/players/idle.png");
+
+const PLAYER_RUN_PNG: &[u8] =
+    include_bytes!("../../assets/characters/players/run.png");
 
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es
 const MAP: [[u8; 15]; 10] = [
@@ -39,6 +57,13 @@ const MAP: [[u8; 15]; 10] = [
 ];
 
 #[allow(dead_code)]
+
+#[derive(Clone, Copy, PartialEq)]
+enum PlayerState {
+    Idle,
+    Run,
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct SaveState {
     pub pos_x: f32,
@@ -57,8 +82,11 @@ pub struct GameEngine {
     input_mask: u8,
 
      // Properti sprite dan animasi
-    player_sprite: SpriteSheet,
+    player_idle_sprite: SpriteSheet,
+    player_run_sprite: SpriteSheet,
     player_animation: Animation,
+    player_state: PlayerState,
+    facing_left: bool,
 }
 
 #[wasm_bindgen]
@@ -66,8 +94,11 @@ impl GameEngine {
     #[wasm_bindgen(constructor)]
     pub fn new(pos_x: f32, pos_y: f32) -> Self {
         
-        let player_sprite = SpriteSheet::from_png(PLAYER_IDLE_PNG)
+        let player_idle_sprite = SpriteSheet::from_png(PLAYER_IDLE_PNG)
             .expect("Gagal memuat player idle sprite");
+
+        let player_run_sprite = SpriteSheet::from_png(PLAYER_RUN_PNG)
+            .expect("Gagal memuat player run sprite");
 
         let mut engine = Self {
             buffer: vec![0; WIDTH * HEIGHT * 4],
@@ -77,8 +108,14 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
-            player_sprite,
-            player_animation: Animation::new(4, 0.1),
+            player_idle_sprite,
+            player_run_sprite,
+            player_animation: Animation::new(
+                PLAYER_IDLE_FRAMES,
+                PLAYER_IDLE_DURATION,
+            ),
+            player_state: PlayerState::Idle,
+            facing_left: false, // PNG asli menghadap kanan
         };
         engine.render();
         engine
@@ -105,8 +142,6 @@ impl GameEngine {
     }
 
     pub fn update(&mut self, dt: f32) {
-        // Update animasi idle
-        self.player_animation.update(dt);
 
         let mut input = Vec2::new(0.0, 0.0);
 
@@ -125,6 +160,34 @@ impl GameEngine {
         if self.input_mask & BTN_RIGHT != 0 {
             input.x += 1.0;
         }
+
+        if input.x < 0.0 {
+            self.facing_left = true;
+        } else if input.x > 0.0 {
+            self.facing_left = false;
+        }
+
+        // State animasi
+        let new_state = if input.norm() > 0.0 {
+            PlayerState::Run
+        } else {
+            PlayerState::Idle
+        };
+
+        if new_state != self.player_state {
+            self.player_state = new_state;
+        }
+
+        match self.player_state {
+            PlayerState::Idle => self
+                .player_animation
+                .set(PLAYER_IDLE_FRAMES, PLAYER_IDLE_DURATION),
+            PlayerState::Run => self
+                .player_animation
+                .set(PLAYER_RUN_FRAMES, PLAYER_RUN_DURATION),
+        }
+
+        self.player_animation.update(dt);
 
         let tile = self.tile_at(
             self.player_pos.x + 8.0,
@@ -233,15 +296,33 @@ impl GameEngine {
     }
 
     fn draw_player_sprite(&mut self) {
-       // Titik tengah karakter berdasarkan area non-transparan.
-        const SPRITE_CENTER_X: f32 = 38.5;
-
-        // Posisi kaki karakter dalam satu frame.
-        const SPRITE_FEET_Y: f32 = 70.0;
-
         // Hitbox tetap 16x16.
         const HITBOX_WIDTH: f32 = 16.0;
         const HITBOX_HEIGHT: f32 = 16.0;
+
+        // Ambil konfigurasi sesuai state.
+        let (sprite, frame_w, frame_h, center_x, feet_y) = match self.player_state {
+            PlayerState::Idle => (
+                &self.player_idle_sprite,
+                PLAYER_IDLE_FRAME_WIDTH,
+                PLAYER_IDLE_FRAME_HEIGHT,
+                PLAYER_IDLE_CENTER_X,
+                PLAYER_IDLE_FEET_Y,
+            ),
+            PlayerState::Run => (
+                &self.player_run_sprite,
+                PLAYER_RUN_FRAME_WIDTH,
+                PLAYER_RUN_FRAME_HEIGHT,
+                PLAYER_RUN_CENTER_X,
+                PLAYER_RUN_FEET_Y,
+            ),
+        };
+
+        let center_x = if self.facing_left {
+            frame_w as f32 - center_x
+        } else {
+            center_x
+        };
 
         // Pusat horizontal hitbox.
         let hitbox_center_x =
@@ -253,23 +334,29 @@ impl GameEngine {
 
         // Sesuaikan gambar dengan titik tengah dan kaki.
         let draw_x = (
-            hitbox_center_x - SPRITE_CENTER_X * PLAYER_SCALE
+            hitbox_center_x - center_x * PLAYER_SCALE
         ).round() as i32;
 
         let draw_y = (
-            hitbox_bottom - SPRITE_FEET_Y * PLAYER_SCALE
+            hitbox_bottom - feet_y * PLAYER_SCALE
         ).round() as i32;
 
-        self.player_sprite.draw_frame(
+        let sprite = match self.player_state {
+            PlayerState::Idle => &self.player_idle_sprite,
+            PlayerState::Run => &self.player_run_sprite,
+        };
+        
+        sprite.draw_frame(
             &mut self.buffer,
             WIDTH,
             HEIGHT,
             self.player_animation.current_frame,
-            PLAYER_FRAME_WIDTH,
-            PLAYER_FRAME_HEIGHT,
+            frame_w,
+            frame_h,
             draw_x,
             draw_y,
             PLAYER_SCALE,
+            self.facing_left,
         );
     }
 }

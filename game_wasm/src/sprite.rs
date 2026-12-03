@@ -95,6 +95,7 @@ impl SpriteSheet {
         dest_x: i32,
         dest_y: i32,
         scale: f32,
+        flip_x: bool,
     ) {
         if scale <= 0.0 || frame_width == 0 || frame_height == 0 {
             return;
@@ -126,8 +127,12 @@ impl SpriteSheet {
                 }
 
                 // Nearest-neighbor sampling.
-                let sx = ((dx as f32 / scale).floor() as usize)
+                let mut sx = ((dx as f32 / scale).floor() as usize)
                     .min(frame_width - 1);
+
+                if flip_x {
+                    sx = frame_width - 1 - sx;
+                }
 
                 let sy = ((dy as f32 / scale).floor() as usize)
                     .min(frame_height - 1);

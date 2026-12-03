@@ -35,4 +35,14 @@ impl Animation {
         self.current_frame = 0;
         self.elapsed = 0.0;
     }
+
+    pub fn set(&mut self, total_frames: usize, frame_duration: f32) {
+        if self.total_frames != total_frames
+            || self.frame_duration != frame_duration
+        {
+            self.total_frames = total_frames;
+            self.frame_duration = frame_duration;
+            self.reset();
+        }
+    }
 }
