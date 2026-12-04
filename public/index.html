@@ -181,6 +181,14 @@
                 statusEl.textContent =
                     `ID pengguna: ${userId} | Posisi: ${posText}`;
 
+                if (engine.is_won()) {
+                    mask = 0;
+                    saveBtn.disabled = true;
+                    hudEl.style.color = '#9ece6a';
+                    hudEl.textContent = '🎉 Kamu menang!';
+                    return; // tidak memanggil requestAnimationFrame lagi
+                }
+
                 hudEl.style.color = engine.is_spotted()
                     ? '#f7768e'
                     : '#a9b1d6';
@@ -201,8 +209,6 @@
                 }
             }
         }
-
-        animId = requestAnimationFrame(loop);
 
         animId = requestAnimationFrame(loop);
       } catch (err) {
