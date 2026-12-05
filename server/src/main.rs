@@ -49,6 +49,20 @@ struct AuthRes {
     user_id: i64,
     pos_x: f32,
     pos_y: f32,
+    spotted_count: i64,
+    win_count: i64,
+}
+
+#[derive(Deserialize)]
+struct WinReq {
+    #[serde(default)]
+    spotted_count: i64,
+}
+
+#[derive(Serialize)]
+struct WinRes {
+    win_count: i64,
+    spotted_count: i64,
 }
 
 #[derive(Serialize)]
@@ -60,6 +74,8 @@ struct ErrRes {
 struct SaveReq {
     pos_x: f32,
     pos_y: f32,
+    #[serde(default)]
+    spotted_count: i64,
 }
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
@@ -119,6 +135,36 @@ fn migrate_passwords(conn: &mut Connection) -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
+fn add_column_if_missing(
+    conn: &Connection,
+    column: &str,
+    migration_sql: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let has_column = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('player_saves') WHERE name = ?1)",
+        [column],
+        |row| row.get::<_, bool>(0),
+    )?;
+
+    if !has_column {
+        conn.execute_batch(migration_sql)?;
+    }
+    Ok(())
+}
+
+fn migrate_stats(conn: &Connection) -> Result<(), Box<dyn std::error::Error>> {
+    add_column_if_missing(
+        conn,
+        "spotted_count",
+        include_str!("../../migrations/02_add_stats.sql"),
+    )?;
+    add_column_if_missing(
+        conn,
+        "win_count",
+        include_str!("../../migrations/03_add_stats.sql"),
+    )?;
+    Ok(())
+}
 fn resolve_paths() -> (PathBuf, PathBuf) {
     if Path::new("../public").is_dir() {
         (PathBuf::from("game.db"), PathBuf::from("../public"))
@@ -135,6 +181,7 @@ async fn main() {
     let init_sql = include_str!("../../migrations/01_init.sql");
     conn.execute_batch(init_sql).expect("Gagal menjalankan migrasi SQLite");
     migrate_passwords(&mut conn).expect("Gagal menjalankan migrasi kata sandi");
+    migrate_stats(&conn).expect("Gagal menjalankan migrasi statistik");
 
     let state = Arc::new(AppState {
         db: Mutex::new(conn),
@@ -144,6 +191,8 @@ async fn main() {
     let app = Router::new()
         .route("/api/login", post(login_or_register))
         .route("/api/save", post(save_progress))
+        .route("/api/win", post(record_win))
+        .route("/api/logout", post(logout))
         .nest_service("/", ServeDir::new(&public_dir))
         .with_state(state);
 
@@ -211,17 +260,19 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
         [user_id],
     )
     .map_err(internal_error)?;
-    let (pos_x, pos_y) = conn
+    let (pos_x, pos_y, spotted_count, win_count) = conn
         .query_row(
-            "SELECT pos_x, pos_y FROM player_saves WHERE user_id = ?1",
+            "SELECT pos_x, pos_y, spotted_count, win_count FROM player_saves WHERE user_id = ?1",
             [user_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .map_err(internal_error)?;
     Ok(AuthRes {
         user_id,
         pos_x,
         pos_y,
+        spotted_count,
+        win_count,
     })
 }
 
@@ -281,28 +332,33 @@ async fn login_or_register(
     Ok((response_headers, Json(response)))
 }
 
+fn user_from_session(state: &AppState, headers: &HeaderMap) -> Result<i64, ApiError> {
+    let sessions = lock(&state.sessions)?;
+    session_token(headers)
+        .and_then(|token| sessions.get(token))
+        .filter(|session| session.expires_at > Instant::now())
+        .map(|session| session.user_id)
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::UNAUTHORIZED,
+                "Sesi berakhir. Silakan login kembali.",
+            )
+        })
+}
+
 async fn save_progress(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<SaveReq>,
 ) -> Result<&'static str, ApiError> {
-    let user_id = {
-        let sessions = lock(&state.sessions)?;
-        session_token(&headers)
-            .and_then(|token| sessions.get(token))
-            .filter(|session| session.expires_at > Instant::now())
-            .map(|session| session.user_id)
-            .ok_or_else(|| {
-                api_error(
-                    StatusCode::UNAUTHORIZED,
-                    "Sesi berakhir. Silakan login kembali.",
-                )
-            })?
-    };
+    let user_id = user_from_session(&state, &headers)?;
+
+    let spotted_count = req.spotted_count.max(0);
+
     let conn = lock(&state.db)?;
     let affected = conn.execute(
-        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?3",
-        params![req.pos_x, req.pos_y, user_id],
+        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, spotted_count = ?3, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?4",
+        params![req.pos_x, req.pos_y, spotted_count, user_id],
     ).map_err(internal_error)?;
     if affected == 0 {
         return Err(api_error(
@@ -311,4 +367,58 @@ async fn save_progress(
         ));
     }
     Ok("OK")
+}
+
+async fn record_win(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(req): Json<WinReq>,
+) -> Result<Json<WinRes>, ApiError> {
+    let user_id = user_from_session(&state, &headers)?;
+    let spotted_count = req.spotted_count.max(0);
+
+    let conn = lock(&state.db)?;
+    let affected = conn
+        .execute(
+            "UPDATE player_saves SET win_count = win_count + 1, spotted_count = ?1, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?2",
+            params![spotted_count, user_id],
+        )
+        .map_err(internal_error)?;
+    if affected == 0 {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "Progres tersimpan untuk akun ini tidak ditemukan.",
+        ));
+    }
+
+    let win_count: i64 = conn
+        .query_row(
+            "SELECT win_count FROM player_saves WHERE user_id = ?1",
+            [user_id],
+            |row| row.get(0),
+        )
+        .map_err(internal_error)?;
+
+    Ok(Json(WinRes {
+        win_count,
+        spotted_count,
+    }))
+}
+
+async fn logout(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<(HeaderMap, &'static str), ApiError> {
+    if let Some(token) = session_token(&headers) {
+        lock(&state.sessions)?.remove(token);
+    }
+
+    // Hapus cookie di browser.
+    let cookie = format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+    let mut response_headers = HeaderMap::new();
+    response_headers.insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&cookie).map_err(internal_error)?,
+    );
+    Ok((response_headers, "OK"))
 }
