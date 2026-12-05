@@ -25,8 +25,8 @@ const TILE_WALL_PNG: &[u8] =
     include_bytes!("../../assets/map/wall.png");
 const TILE_ICE_PNG: &[u8] =
     include_bytes!("../../assets/map/ice.png");
-const TILE_DOOR_PNG: &[u8] =
-    include_bytes!("../../assets/map/door.png");
+const TILE_CHEST_PNG: &[u8] =
+    include_bytes!("../../assets/map/chest.png");
 
 const PLAYER_IDLE_PNG: &[u8] =
     include_bytes!("../../assets/characters/player/idle.png");
@@ -56,9 +56,9 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1],
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 1, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+    [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
     [1, 0, 0, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
@@ -121,8 +121,8 @@ impl GameEngine {
                 .expect("Gagal memuat tile wall"),
             SpriteSheet::from_png(TILE_ICE_PNG)
                 .expect("Gagal memuat tile ice"),
-            SpriteSheet::from_png(TILE_DOOR_PNG)
-                .expect("Gagal memuat tile door"),
+            SpriteSheet::from_png(TILE_CHEST_PNG)
+                .expect("Gagal memuat tile chest"),
         ];
 
         let mut engine = Self {

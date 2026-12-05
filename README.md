@@ -168,3 +168,50 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+## 8. Penjelasan Modifikasi Vektor bagian 5.1
+
+patroli trainer bergerak bolak-balik antara dua titik p1 dan p2, dengan area pandang berbentuk kerucut yang ikut berputar sesuai arah jalannya dan terpotong oleh tile dinding. Konsep Bab 3 yang dipakai adalah normalisasi vektor (û = d / ‖d‖) agar kecepatan trainer konstan ke segala arah, serta dot product untuk menghitung sudut antara arah pandang trainer dan arah ke player tanpa menghitung sudut. Arah gerak yang sudah dinormalisasi langsung dijadikan trainer_dir, sehingga arah pandang dan arah jalan selalu sama. Saat trainer berbalik di p1 atau p2, kerucut pandang ikut berputar 180° dan sprite ter-mirror ke arah jalannya. berikut potongan kode yang mengatur update pergerakan trainer dan visionnya : 
+
+```
+ fn update_trainer(&mut self) -> bool {
+        let target = if self.trainer_heading_p2 {
+            self.trainer_p2
+        } else {
+            self.trainer_p1
+        };
+
+        let to_target = target.sub(self.trainer_pos);
+        let distance = to_target.norm();
+
+        // p1 dan p2 sama: tidak ada yang digerakkan.
+        if distance < 1e-6 && self.trainer_p1 == self.trainer_p2 {
+            return false;
+        }
+
+        if distance <= TRAINER_SPEED {
+            // Sampai di titik tujuan: pas-kan posisi, lalu balik arah.
+            self.trainer_pos = target;
+            self.trainer_heading_p2 = !self.trainer_heading_p2;
+
+            let next_target = if self.trainer_heading_p2 {
+                self.trainer_p2
+            } else {
+                self.trainer_p1
+            };
+
+            // Arah pandang langsung mengarah ke tujuan berikutnya.
+            let next_dir = next_target.sub(self.trainer_pos).normalize();
+            if next_dir.norm() > 0.0 {
+                self.trainer_dir = next_dir;
+            }
+        } else {
+            // Vektor satuan arah gerak = arah pandang.
+            let direction = to_target.normalize();
+            self.trainer_dir = direction;
+            self.trainer_pos = self.trainer_pos.add(direction.scale(TRAINER_SPEED));
+        }
+
+        true
+    }
+```
