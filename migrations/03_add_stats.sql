@@ -1,0 +1,2 @@
+ALTER TABLE player_saves
+    ADD COLUMN win_count INTEGER NOT NULL DEFAULT 0;

@@ -24,6 +24,13 @@
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
     #save-msg { color: #9ece6a; font-size: 12px; }
+    #win-box { position: fixed; inset: 0; background: rgba(17,19,28,0.88); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; z-index: 20; padding: 16px; text-align: center; }
+    #win-box[hidden] { display: none; }
+    #win-box .actions { display: flex; gap: 10px; }
+    #win-box button { padding: 9px 18px; border-radius: 4px; border: none; font-family: monospace; font-weight: bold; cursor: pointer; }
+    #win-box button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #btn-replay { background: #9ece6a; color: #1a1b26; }
+    #btn-logout { background: #f7768e; color: #1a1b26; }
   </style>
 </head>
 <body>
@@ -56,6 +63,15 @@
     </div>
   </div>
 
+  <div id="win-box" hidden>
+    <h2>🎉 Kamu Menang!</h2>
+    <p id="win-stats"></p>
+    <div class="actions">
+      <button id="btn-replay" type="button">Ulang</button>
+      <button id="btn-logout" type="button">Logout</button>
+    </div>
+  </div>
+
   <script type="module">
     const loginForm = document.getElementById('login-form');
     const loginBox = document.getElementById('login-box');
@@ -67,10 +83,159 @@
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
+    const winBox = document.getElementById('win-box');
+    const winStatsEl = document.getElementById('win-stats');
+    const replayBtn = document.getElementById('btn-replay');
+    const logoutBtn = document.getElementById('btn-logout');
 
     let engine = null;
     let animId = null;
     let mask = 0;
+
+    const START_X = 32;
+    const START_Y = 112;
+
+    let wasm = null;
+    let wasmMod = null;
+    let ctx = null;
+    let userId = null;
+    let spottedCount = 0;
+    let wasSpotted = false;
+    let winCount = 0;
+    let winHandled = false;
+    let lastFrameTime = 0;
+
+    function loop(timestamp) {
+      try {
+        const dt = lastFrameTime === 0
+          ? 1 / 60
+          : Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+        lastFrameTime = timestamp;
+
+        engine.set_input(mask);
+        engine.update(dt);
+
+        const px = new Uint8ClampedArray(
+          wasm.memory.buffer,
+          engine.get_buffer_ptr(),
+          240 * 160 * 4
+        );
+        ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+
+        const posText =
+          `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
+        statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText}`;
+
+        // Menang: hentikan loop, simpan hasil, tampilkan notifikasi.
+        if (engine.is_won()) {
+          handleWin();
+          return;
+        }
+
+        const spotted = engine.is_spotted();
+
+        // Hitung hanya saat transisi tidak terlihat -> terlihat.
+        if (spotted && !wasSpotted) {
+          spottedCount++;
+        }
+        wasSpotted = spotted;
+
+        hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
+        hudEl.textContent = spotted
+          ? `⚠️ TERDETEKSI OLEH TRAINER! (total: ${spottedCount})`
+          : `Gerak: WASD / panah | Terdeteksi: ${spottedCount}x | Menang: ${winCount}x`;
+
+        animId = requestAnimationFrame(loop);
+      } catch (err) {
+        console.error(err);
+        hudEl.textContent = 'Terjadi kesalahan pada game.';
+        if (animId) cancelAnimationFrame(animId);
+      }
+    }
+
+    function backToLogin(message = '') {
+      cancelAnimationFrame(animId);
+      if (engine) {
+        engine.free();
+        engine = null;
+      }
+      mask = 0;
+      winBox.hidden = true;
+      loginBox.style.display = '';
+      statusEl.textContent = 'Belum login';
+      hudEl.style.color = '#a9b1d6';
+      hudEl.textContent = 'Login untuk mulai bermain.';
+      saveMsgEl.textContent = '';
+      saveBtn.disabled = true;
+      loginErr.textContent = message;
+    }
+
+    async function handleWin() {
+      if (winHandled) return;
+      winHandled = true;
+      mask = 0;
+      saveBtn.disabled = true;
+      replayBtn.disabled = true;
+      winStatsEl.textContent = 'Menyimpan hasil...';
+      winBox.hidden = false;
+
+      try {
+        const resp = await fetch('/api/win', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ spotted_count: spottedCount }),
+        });
+
+        if (resp.status === 401) {
+          backToLogin('Sesi berakhir. Silakan login kembali.');
+          return;
+        }
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          winStatsEl.textContent = data.error || 'Gagal menyimpan hasil.';
+          return;
+        }
+
+        const data = await resp.json();
+        winCount = data.win_count;
+        winStatsEl.textContent =
+          `Total menang: ${winCount}x | Total terdeteksi: ${spottedCount}x`;
+      } catch (err) {
+        console.error(err);
+        winStatsEl.textContent = 'Gagal terhubung ke server.';
+      } finally {
+        replayBtn.disabled = false;
+      }
+    }
+
+    function replay() {
+      cancelAnimationFrame(animId);
+      engine.free();
+      engine = new wasmMod.GameEngine(START_X, START_Y);
+
+      winHandled = false;
+      wasSpotted = false;
+      lastFrameTime = 0;
+      mask = 0;
+      winBox.hidden = true;
+      saveBtn.disabled = false;
+      animId = requestAnimationFrame(loop);
+    }
+
+    async function logout() {
+      logoutBtn.disabled = true;
+      try {
+        await fetch('/api/logout', { method: 'POST' });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        logoutBtn.disabled = false;
+      }
+      backToLogin();
+    }
+
+    replayBtn.addEventListener('click', replay);
+    logoutBtn.addEventListener('click', logout);
 
     const keys = {
       ArrowUp: 1, KeyW: 1,
@@ -107,7 +272,7 @@
       btn.addEventListener('pointerleave', release);
     });
 
-    loginForm.addEventListener('submit', async (e) => {
+        loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (loginBtn.disabled) return;
       loginBtn.disabled = true;
@@ -128,7 +293,6 @@
           return;
         }
 
-        let wasmMod;
         try {
           wasmMod = await import('./pkg/game_wasm.js');
         } catch (impErr) {
@@ -137,79 +301,23 @@
           return;
         }
 
-        const wasm = await wasmMod.default();
+        wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
-        const userId = data.user_id;
+        userId = data.user_id;
+        spottedCount = Number(data.spotted_count) || 0;
+        winCount = Number(data.win_count) || 0;
+        wasSpotted = false;
+        winHandled = false;
+        lastFrameTime = 0;
+
         upassInput.value = '';
         saveMsgEl.textContent = '';
-
         loginBox.style.display = 'none';
+        winBox.hidden = true;
         saveBtn.disabled = false;
         statusEl.textContent = `ID pengguna: ${userId}`;
 
-        const ctx = document.getElementById('gba').getContext('2d');
-
-        let lastFrameTime = 0;
-
-        function loop(timestamp) {
-            try {
-                // Hitung delta time dalam detik
-                const dt = lastFrameTime === 0
-                    ? 1 / 60
-                    : Math.min((timestamp - lastFrameTime) / 1000, 0.1);
-
-                lastFrameTime = timestamp;
-
-                engine.set_input(mask);
-                engine.update(dt);
-
-                const px = new Uint8ClampedArray(
-                    wasm.memory.buffer,
-                    engine.get_buffer_ptr(),
-                    240 * 160 * 4
-                );
-
-                ctx.putImageData(
-                    new ImageData(px, 240, 160),
-                    0,
-                    0
-                );
-
-                const posText =
-                    `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-
-                statusEl.textContent =
-                    `ID pengguna: ${userId} | Posisi: ${posText}`;
-
-                if (engine.is_won()) {
-                    mask = 0;
-                    saveBtn.disabled = true;
-                    hudEl.style.color = '#9ece6a';
-                    hudEl.textContent = '🎉 Kamu menang!';
-                    return; // tidak memanggil requestAnimationFrame lagi
-                }
-
-                hudEl.style.color = engine.is_spotted()
-                    ? '#f7768e'
-                    : '#a9b1d6';
-
-                hudEl.textContent = engine.is_spotted()
-                    ? '⚠️ TERDETEKSI OLEH TRAINER!'
-                    : 'Gerak: WASD atau tombol panah';
-
-                animId = requestAnimationFrame(loop);
-
-            } catch (err) {
-                console.error(err);
-
-                hudEl.textContent = 'Terjadi kesalahan pada game.';
-
-                if (animId) {
-                    cancelAnimationFrame(animId);
-                }
-            }
-        }
-
+        ctx = document.getElementById('gba').getContext('2d');
         animId = requestAnimationFrame(loop);
       } catch (err) {
         loginErr.textContent = `Terjadi kesalahan: ${err.message}`;
@@ -230,6 +338,7 @@
           body: JSON.stringify({
             pos_x: engine.get_pos_x(),
             pos_y: engine.get_pos_y(),
+            spotted_count: spottedCount,
           }),
         });
         if (resp.status === 401) {
