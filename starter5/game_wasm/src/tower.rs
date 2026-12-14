@@ -181,34 +181,45 @@ pub fn eigenspace_basis_2x2(a: Mat2, lambda: f64) -> Option<[f64; 2]> {
         return None;
     }
 
-    // Pastikan lambda memang nilai eigen (det(A - lambda I) mendekati 0)
     let m00 = a[0][0] - lambda;
     let m01 = a[0][1];
     let m10 = a[1][0];
     let m11 = a[1][1] - lambda;
 
-    let det_shifted = m00 * m11 - m01 * m10;
-    if !det_shifted.is_finite() || det_shifted.abs() > EPS {
+    if !m00.is_finite() || !m11.is_finite() {
         return None;
     }
 
-    // Cari vektor tak nol ortogonal terhadap kedua baris [m00, m01] dan [m10, m11]
-    // Kandidat 1 dari baris pertama: [-m01, m00]
-    let cand1 = [-m01, m00];
-    let norm1 = (cand1[0] * cand1[0] + cand1[1] * cand1[1]).sqrt();
+    // Periksa apakah lambda merupakan nilai eigen: det(A - lambda I) ≈ 0
+    // Gunakan pendekatan stabil agar tidak mudah overflow untuk entri besar
+    let row0_norm = m00.hypot(m01);
+    let row1_norm = m10.hypot(m11);
+    let scale = row0_norm.max(row1_norm);
 
-    // Kandidat 2 dari baris kedua: [-m11, m10]
-    let cand2 = [-m11, m10];
-    let norm2 = (cand2[0] * cand2[0] + cand2[1] * cand2[1]).sqrt();
+    if scale <= EPS {
+        // A - lambda I adalah matriks nol -> seluruh R^2 adalah ruang eigen
+        return Some([1.0, 0.0]);
+    }
+
+    let det_scaled = (m00 / scale) * (m11 / scale) - (m01 / scale) * (m10 / scale);
+    if !det_scaled.is_finite() || det_scaled.abs() > EPS {
+        return None;
+    }
+
+    // Kandidat ortogonal terhadap baris 1 dan baris 2 (dinormalisasi dengan `scale`)
+    let cand1 = [-m01 / scale, m00 / scale];
+    let norm1 = cand1[0].hypot(cand1[1]);
+
+    let cand2 = [-m11 / scale, m10 / scale];
+    let norm2 = cand2[0].hypot(cand2[1]);
 
     let best = if norm1 >= norm2 { cand1 } else { cand2 };
-    let norm = (best[0] * best[0] + best[1] * best[1]).sqrt();
+    let norm = best[0].hypot(best[1]);
 
     if !norm.is_finite() || norm <= EPS {
         return None;
     }
 
-    // Normalisasi agar skala vektor rapi dan stabil secara numerik
     Some([best[0] / norm, best[1] / norm])
 }
 
@@ -224,24 +235,34 @@ pub fn verify_eigenvector(a: Mat2, lambda: f64, v: [f64; 2], tol: f64) -> bool {
         return false;
     }
 
-    let norm_v = (v[0] * v[0] + v[1] * v[1]).sqrt();
+    let norm_v = v[0].hypot(v[1]);
     if !norm_v.is_finite() || norm_v <= EPS {
         return false;
     }
 
-    let av = [
-        a[0][0] * v[0] + a[0][1] * v[1],
-        a[1][0] * v[0] + a[1][1] * v[1],
-    ];
-    let r0 = av[0] - lambda * v[0];
-    let r1 = av[1] - lambda * v[1];
-    let norm_res = (r0 * r0 + r1 * r1).sqrt();
-
-    if !norm_res.is_finite() {
+    let max_comp = v[0].abs().max(v[1].abs());
+    if !max_comp.is_finite() || max_comp == 0.0 {
         return false;
     }
 
-    norm_res <= tol * norm_v
+    // Normalisasi v dengan komponen terbesarnya agar tidak overflow saat k besar (mis. 4e307)
+    let u0 = v[0] / max_comp;
+    let u1 = v[1] / max_comp;
+    let norm_u = u0.hypot(u1);
+
+    let au0 = a[0][0] * u0 + a[0][1] * u1;
+    let au1 = a[1][0] * u0 + a[1][1] * u1;
+
+    let r0 = au0 - lambda * u0;
+    let r1 = au1 - lambda * u1;
+    let norm_r = r0.hypot(r1);
+
+    if !norm_r.is_finite() || !norm_u.is_finite() {
+        return false;
+    }
+
+    // ||A v - lambda v|| / ||v|| == ||A u - lambda u|| / ||u||
+    norm_r <= tol * norm_u
 }
 
 #[cfg(test)]
