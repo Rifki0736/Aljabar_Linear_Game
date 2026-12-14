@@ -312,10 +312,10 @@ export class Courtyard {
     canvas.height = HEIGHT;
     this.ctx = canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
-    this.player = { x: SPAWN[0], y: SPAWN[1], sprite: 'adventurer' };
+    this.player = { x: SPAWN[0], y: SPAWN[1], sprite: 'babi' };
     this.sprites = {};
     if (typeof Image !== 'undefined') {
-      for (const name of ['adventurer', 'trainer', 'moss-monster', 'polban-sign']) {
+      for (const name of ['babi', 'trainer', 'moss-monster', 'polban-sign']) {
         const image = new Image();
         image.src = new URL(`./sprites/${name}.png`, import.meta.url).href;
         this.sprites[name] = image;
