@@ -1,4 +1,4 @@
-import { createPenjinak, stepPenjinak, drawPenjinak } from './penjinak.js';
+import { createPenjinak,setPenjinakWinning, stepPenjinak, drawPenjinak } from './penjinak.js';
 
 export const rooms = [
   { name: 'Brankas determinan', flag: 'vault_unlocked', ink: '#ffbf6e', dim: '#9f6745', dark: '#523c3b' },
@@ -104,6 +104,9 @@ function interior(c,room,flags,time) {
 
 export class Basement {
   constructor(canvas) { this.ctx=canvas.getContext('2d'); this.player=createPenjinak(); this.enter(0); }
+  setRank(rank) {
+    setPenjinakWinning(this.player, rank === 'raja');
+  }
   enter(room, back=false) {this.room=room; this.x=back?12:2; this.y=6;}
   state() {return {x:this.x,y:this.y,cameraX:0,cameraY:0};}
   nearPanel() {return this.x===7 && this.y===4;}

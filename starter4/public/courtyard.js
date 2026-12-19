@@ -1,5 +1,9 @@
-import { createPenjinak, stepPenjinak, drawPenjinak } from './penjinak.js';
-
+import {
+  createPenjinak,
+  setPenjinakWinning,
+  stepPenjinak,
+  drawPenjinak
+} from './penjinak.js';
 const TILE = 16;
 const COLUMNS = 48;
 const ROWS = 32;
@@ -9,10 +13,10 @@ const SPAWN = [23, 14];
 const STAIRS = { x: 24, y: 16 };
 const SIGNPOST = { x: 22, y: 14, type: 'signpost' };
 
-export const encounterNames = Object.freeze(['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
+export const encounterNames = Object.freeze(['tella', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
 
 const encounters = [
-  { x: 26, y: 14, sprite: 'trainer' },
+  { x: 26, y: 14, sprite: 'tella' },
   { x: 11, y: 11, sprite: 'moss-monster' },
   { x: 38, y: 18, sprite: 'moss-monster', filter: 'hue-rotate(95deg)' },
   { x: 10, y: 24, sprite: 'moss-monster', filter: 'hue-rotate(295deg)' },
@@ -334,12 +338,16 @@ export class Courtyard {
     this.player = { x: SPAWN[0], y: SPAWN[1], sprite: 'penjinak', actor: createPenjinak() };
     this.sprites = {};
     if (typeof Image !== 'undefined') {
-      for (const name of ['trainer', 'moss-monster', 'polban-sign']) {
+      for (const name of ['tella', 'moss-monster', 'polban-sign']) {
         const image = new Image();
         image.src = new URL(`./sprites/${name}.png`, import.meta.url).href;
         this.sprites[name] = image;
       }
     }
+  }
+
+  setRank(rank) {
+    setPenjinakWinning(this.player.actor, rank === 'raja');
   }
 
   // Move by whole tiles, stopping at the first obstacle. Diagonals need both side tiles clear.
