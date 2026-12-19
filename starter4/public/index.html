@@ -120,6 +120,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
+import { setPenjinakWinning } from './penjinak.js';
 
 const el = (id) => document.getElementById(id);
 const login = el('login');
@@ -128,6 +129,13 @@ const companion = el('companion');
 const field = new Courtyard(el('field'));
 const basement = new Basement(el('field'));
 const cover = new Basement(el('cover'));
+function syncCharacterSprite() {
+  const isWinning = Boolean(flags.is_winning);
+
+  setPenjinakWinning(field.player.actor, isWinning);
+  setPenjinakWinning(basement.player, isWinning);
+  setPenjinakWinning(cover.player, isWinning);
+}
 cover.x = 7; cover.y = 6;
 const panel = el('lab-dialog');
 let underground = false, flags = {}, matrix, accountName, labPending, labSaving = false;
@@ -302,7 +310,10 @@ async function savePending() {
   saveStatus = "Menyimpan";
   render();
   try {
-    await api('/api/progress', pending);
+    const { state } = await api('/api/progress', pending);
+
+    flags = state;
+    syncCharacterSprite();
     if (pending.turn) showTurn(pending.turn);
     pending = null;
     saveStatus = 'Tersimpan';
@@ -339,6 +350,7 @@ login.addEventListener('submit', async (event) => {
     await Promise.all([wasm.default(), matrix.default()]);
     const { state } = await api('/api/login', Object.fromEntries(new FormData(login)));
     flags = state;
+    syncCharacterSprite();
     accountName = login.elements.username.value.trim();
     const logs = await api('/api/battle-logs');
     engine = new wasm.Game(crypto.getRandomValues(new Uint32Array(1))[0], state.weather, Uint8Array.from(state.catches));

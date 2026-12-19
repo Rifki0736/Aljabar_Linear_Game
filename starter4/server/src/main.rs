@@ -60,6 +60,7 @@ struct StateResponse {
 struct Progress {
     weather: i64,
     catches: Vec<i64>,
+    is_winning: bool,
     #[serde(flatten)]
     lab: LabFlags,
 }
@@ -164,6 +165,9 @@ fn migrate_schema(conn: &mut Connection) -> rusqlite::Result<()> {
         (
             "04_basement_matrix_lab.sql",
             include_str!("../../migrations/04_basement_matrix_lab.sql"),
+        ),(
+            "05_character_winning.sql",
+            include_str!("../../migrations/05_character_winning.sql"),
         ),
     ] {
         let applied = tx.query_row(
@@ -378,6 +382,11 @@ fn read_progress(conn: &Connection, user_id: i64) -> rusqlite::Result<StateRespo
         [user_id],
         |row| row.get(0),
     )?;
+    let is_winning = conn.query_row(
+        "SELECT is_winning FROM player_saves WHERE user_id = ?1",
+        [user_id],
+        |row| row.get(0),
+    )?;
     let mut stmt =
         conn.prepare("SELECT catch_id FROM player_catches WHERE user_id = ?1 ORDER BY catch_id")?;
     let catches = stmt
@@ -387,6 +396,7 @@ fn read_progress(conn: &Connection, user_id: i64) -> rusqlite::Result<StateRespo
         state: Progress {
             weather,
             catches,
+            is_winning,
             lab: LabFlags::load(conn, user_id)?,
         },
     })
@@ -439,7 +449,7 @@ fn persist_progress(
         if inserted == 0 {
             let saved_turn = tx.query_row(
                 "SELECT battle_id, turn_no, encounter, action, enemy_action, player_hp, enemy_hp, outcome
-                 FROM battle_logs WHERE user_id = ?1 AND battle_id = ?2 AND turn_no = ?3",
+                FROM battle_logs WHERE user_id = ?1 AND battle_id = ?2 AND turn_no = ?3",
                 params![user_id, turn.battle_id, turn.turn_no],
                 read_turn,
             ).map_err(internal_error)?;
@@ -453,6 +463,16 @@ fn persist_progress(
             let response = read_progress(&tx, user_id).map_err(internal_error)?;
             tx.commit().map_err(internal_error)?;
             return Ok(response);
+        }
+        if turn.outcome == "win" {
+            tx.execute(
+                "UPDATE player_saves
+                SET is_winning = 1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = ?1",
+                [user_id],
+            )
+            .map_err(internal_error)?;
         }
     }
     tx.execute(
