@@ -36,71 +36,6 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 
 :root{background:#121b23;color:#f2eedf;font-family:"Segoe UI",system-ui,sans-serif}#overworld{background:#1c2b32;border-color:#43565c;padding:clamp(.65rem,2vw,1.25rem)}.map-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.8rem}.map-head small{color:#aad2c5;letter-spacing:.08em;text-transform:uppercase;font-size:.7rem;font-weight:700}.map-head h2{font-size:clamp(1.2rem,3vw,1.65rem);margin:.12rem 0 0}.map-head output{font:600 .82rem ui-monospace,monospace;color:#f1cb87;text-align:right}.dpad button:first-child,.dpad button:nth-child(2){grid-column:auto}.dpad button:nth-child(5){grid-column:3}.dpad button{min-height:40px}.game-viewport{outline:1px solid #53656b}#overworld p:last-child{margin-bottom:0}.map-controls{gap:.5rem}#lab-dialog{width:min(94vw,39rem);max-height:90dvh;padding:clamp(.9rem,3vw,1.65rem);background:#1e2c37;border:1px solid #819193;color:#f2eedf;border-radius:.65rem}#lab-dialog::backdrop{background:#071019cb}#lab-form{border:0;background:transparent;padding:0}#lab-prompt{white-space:pre-wrap;line-height:1.55}#lab-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.5rem .8rem;margin-bottom:1rem}#lab-fields label{margin:0;font-size:.88rem}#lab-fields input{width:100%}#lab-status{color:#f4d081;margin-bottom:0}#lab-status:empty{display:none}
 .login-scene{position:relative;isolation:isolate;background:#17252e;overflow:hidden}.login-scene canvas{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}.login-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0d1923 0%,#0e1a25d4 19%,transparent 64%)}.login-scene small{color:#f1c27e}.login-scene h1{color:#fff5df;text-shadow:0 2px #17222c}@media(max-width:620px){.login-scene{min-height:12rem}.login-scene h1{padding:0}.login-scene canvas{object-position:center 44%}}
-/* Kotak inventory shard */
-.shard-inventory {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
-  padding: 0.8rem;
-  background: #1a2831;
-  border: 1px solid #53656b;
-  border-radius: 0.6rem;
-}
-
-/* Area untuk menumpuk gambar */
-.shard-stack {
-  position: relative;
-  width: 120px;
-  aspect-ratio: 1 / 1;
-  flex-shrink: 0;
-}
-
-/* Semua gambar menggunakan posisi yang sama */
-.shard-stack img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-/* Base berada paling bawah */
-.shard-base {
-  z-index: 1;
-}
-
-/* Kristal berada di atas base */
-.shard-layer {
-  z-index: 2;
-  pointer-events: none;
-}
-
-.shard-info {
-  min-width: 0;
-}
-
-.shard-info p {
-  color: #f4d081;
-  font-weight: bold;
-}
-
-.shard-info ul {
-  padding-left: 1.2rem;
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-@media(max-width: 480px) {
-  .shard-inventory {
-    gap: 0.6rem;
-  }
-
-  .shard-stack {
-    width: 95px;
-  }
-}
 </style>
 <div id="login-view">
   <div class="login-scene"><canvas id="cover" width="240" height="160" aria-hidden="true"></canvas><small>Vector Valley · Sprint 04 · Laboratorium matriks</small><h1>Laboratorium Menara</h1></div>
@@ -117,53 +52,6 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <section id="overworld" aria-label="Peta Pelataran Menara">
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="lab-count" aria-label="Panel terverifikasi"></output></header>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
-    <!-- Inventory shard -->
-    <div class="shard-inventory">
-      <div class="shard-stack">
-        <!-- Lapisan paling bawah -->
-        <img
-          src="sprites/base.png"
-          class="shard-base"
-          alt=""
-        >
-
-        <!-- Lapisan kristal -->
-        <img
-          src="sprites/green.png"
-          class="shard-layer"
-          id="shard-emerald"
-          alt=""
-          hidden
-        >
-
-        <img
-          src="sprites/red.png"
-          class="shard-layer"
-          id="shard-ruby"
-          alt=""
-          hidden
-        >
-
-        <img
-          src="sprites/blue.png"
-          class="shard-layer"
-          id="shard-diamond"
-          alt=""
-          hidden
-        >
-      </div>
-
-      <div class="shard-info">
-        <strong>Inventory Shard</strong>
-        <p id="shard-count">0/3 shard terkumpul</p>
-
-        <ul>
-          <li>emerald: <span id="emerald-status">Belum ditemukan</span></li>
-          <li>Ruby: <span id="ruby-status">Belum ditemukan</span></li>
-          <li>diamond: <span id="diamond-status">Belum ditemukan</span></li>
-        </ul>
-      </div>
-    </div>
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -181,8 +69,8 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   </section>
   <section id="battle" hidden aria-labelledby="battle-title">
     <div class="encounter game-viewport">
-      <div><img id="player-sprite" src="sprites/ghost.png" alt=""><div id="player-hp"></div><div id="player-meter" class="hp-track" role="meter" aria-labelledby="player-hp" aria-valuemin="0"><div class="hp-fill"></div></div></div>
-      <div><img id="enemy-sprite" src="sprites/ghost.png" alt=""><div id="enemy-hp"></div><div id="enemy-meter" class="hp-track" role="meter" aria-labelledby="enemy-hp" aria-valuemin="0"><div class="hp-fill"></div></div></div>
+      <div><img id="player-sprite" src="sprites/moss-monster.png" alt=""><div id="player-hp"></div><div id="player-meter" class="hp-track" role="meter" aria-labelledby="player-hp" aria-valuemin="0"><div class="hp-fill"></div></div></div>
+      <div><img id="enemy-sprite" src="sprites/moss-monster.png" alt=""><div id="enemy-hp"></div><div id="enemy-meter" class="hp-track" role="meter" aria-labelledby="enemy-hp" aria-valuemin="0"><div class="hp-fill"></div></div></div>
     </div>
     <h2 id="battle-title">Tanding</h2>
     <p class="prob" id="enemy-prob"></p>
@@ -232,7 +120,6 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
-import { setPenjinakWinning } from './penjinak.js';
 
 const el = (id) => document.getElementById(id);
 const login = el('login');
@@ -241,27 +128,6 @@ const companion = el('companion');
 const field = new Courtyard(el('field'));
 const basement = new Basement(el('field'));
 const cover = new Basement(el('cover'));
-
-function getCharacterRank(flags = {}) {
-  const shards = [
-    'vault_unlocked',
-    'spl_calibrated',
-    'lift_activated'
-  ];
-
-  const total = shards.filter(flag => flags[flag] === true).length;
-
-  return total === 3 ? 'raja' : 'pemula';
-}
-
-function syncCharacterRank() {
-  const rank = getCharacterRank(flags);
-
-  field.setRank(rank);
-  basement.setRank(rank);
-  cover.setRank(rank);
-}
-
 cover.x = 7; cover.y = 6;
 const panel = el('lab-dialog');
 let underground = false, flags = {}, matrix, accountName, labPending, labSaving = false;
@@ -284,46 +150,7 @@ let busy = false;
 let battleView = false;
 let saveStatus = 'Siap';
 
-function renderShardInventory() {
-  const shards = [
-    {
-      flag: 'vault_unlocked',
-      image: 'shard-emerald',
-      status: 'emerald-status'
-    },
-    {
-      flag: 'spl_calibrated',
-      image: 'shard-ruby',
-      status: 'ruby-status'
-    },
-    {
-      flag: 'lift_activated',
-      image: 'shard-diamond',
-      status: 'diamond-status'
-    }
-  ];
-
-  let total = 0;
-
-  for (const shard of shards) {
-    const acquired = flags[shard.flag] === true;
-
-    // Tampilkan kristal jika sudah diperoleh.
-    el(shard.image).hidden = !acquired;
-
-    // Perbarui status teks.
-    el(shard.status).textContent =
-      acquired ? 'Dimiliki' : 'Belum ditemukan';
-
-    if (acquired) total++;
-  }
-
-  el('shard-count').textContent =
-    `${total}/3 shard terkumpul`;
-}
-
 function renderFieldStatus(state) {
-  renderShardInventory();
   const nearby = underground ? null : field.nearby();
   const nearSign = !underground && field.nearSignpost();
   const stairs = !underground && field.nearStairs();
@@ -475,10 +302,7 @@ async function savePending() {
   saveStatus = "Menyimpan";
   render();
   try {
-    const { state } = await api('/api/progress', pending);
-
-    flags = state;
-    syncCharacterRank();
+    await api('/api/progress', pending);
     if (pending.turn) showTurn(pending.turn);
     pending = null;
     saveStatus = 'Tersimpan';
@@ -515,7 +339,6 @@ login.addEventListener('submit', async (event) => {
     await Promise.all([wasm.default(), matrix.default()]);
     const { state } = await api('/api/login', Object.fromEntries(new FormData(login)));
     flags = state;
-    syncCharacterRank();
     accountName = login.elements.username.value.trim();
     const logs = await api('/api/battle-logs');
     engine = new wasm.Game(crypto.getRandomValues(new Uint32Array(1))[0], state.weather, Uint8Array.from(state.catches));
@@ -681,10 +504,7 @@ async function saveLab() {
   try {
     const body = labPending;
     flags = await api('/api/lab',body);
-    syncCharacterRank();
-    renderShardInventory();
-    sessionStorage.removeItem(pendingKey(body.room)); 
-    labPending = null;
+    sessionStorage.removeItem(pendingKey(body.room)); labPending = null;
     const room = rooms[body.room-1];
     el('lab-level').textContent = `Panel B${body.room} · ${flags[room.flag] ? 'Terverifikasi' : 'Belum terverifikasi'}`;
     el('lab-status').textContent = body.is_correct ? (body.room === 4 ? 'Jawaban tepat. Keempat panel telah terverifikasi. Tangga menara di kanan B4 terbuka.' : 'Jawaban tepat. Pintu kanan terbuka.') : 'Jawaban belum tepat. Percobaan tersimpan. Periksa hasil dan coba lagi.';

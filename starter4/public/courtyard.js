@@ -1,25 +1,21 @@
-import {
-  createPenjinak,
-  setPenjinakWinning,
-  stepPenjinak,
-  drawPenjinak
-} from './penjinak.js';
+import { createPenjinak, stepPenjinak, drawPenjinak } from './penjinak.js';
+
 const TILE = 16;
 const COLUMNS = 48;
 const ROWS = 32;
 const WIDTH = 240;
 const HEIGHT = 160;
-const SPAWN = [8, 24];
-const STAIRS = { x: 23, y: 13 };
+const SPAWN = [23, 14];
+const STAIRS = { x: 24, y: 16 };
 const SIGNPOST = { x: 22, y: 14, type: 'signpost' };
 
-export const encounterNames = Object.freeze(['tella', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
+export const encounterNames = Object.freeze(['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
 
 const encounters = [
-  { x: 26, y: 14, sprite: 'tella' },
-  { x: 11, y: 11, sprite: 'ghost' },
-  { x: 38, y: 18, sprite: 'ghost', filter: 'hue-rotate(95deg)' },
-  { x: 10, y: 24, sprite: 'ghost', filter: 'hue-rotate(295deg)' },
+  { x: 26, y: 14, sprite: 'trainer' },
+  { x: 11, y: 11, sprite: 'moss-monster' },
+  { x: 38, y: 18, sprite: 'moss-monster', filter: 'hue-rotate(95deg)' },
+  { x: 10, y: 24, sprite: 'moss-monster', filter: 'hue-rotate(295deg)' },
 ];
 
 const terrain = Array.from({ length: ROWS }, () => Array(COLUMNS).fill('lawn'));
@@ -34,17 +30,16 @@ function at(x, y) {
 }
 
 // Clearings and paths link the tower, west grove, flower meadow and pond.
-// paint('tall', 6, 8, 15, 14);
-// paint('tall', 4, 11, 8, 15);
-// paint('tall', 31, 19, 44, 26);
-// paint('tall', 34, 17, 44, 24);
-// paint('tall', 32, 25, 40, 28);
-// paint('flowers', 6, 22, 16, 26);
-// paint('flowers', 8, 27, 13, 28);
-// paint('flowers', 28, 10, 31, 13);
+paint('tall', 6, 8, 15, 14);
+paint('tall', 4, 11, 8, 15);
+paint('tall', 31, 19, 44, 26);
+paint('tall', 34, 17, 44, 24);
+paint('tall', 32, 25, 40, 28);
+paint('flowers', 6, 22, 16, 26);
+paint('flowers', 8, 27, 13, 28);
+paint('flowers', 28, 10, 31, 13);
 paint('flowers', 32, 6, 38, 8);
 
-//jalan tanah
 paint('path', 9, 12, 10, 23);
 paint('path', 9, 15, 20, 16);
 paint('path', 14, 9, 15, 16);
@@ -63,7 +58,7 @@ paint('path', 30, 25, 33, 26);
 
 paint('stone', 19, 12, 28, 17);
 paint('stone', 20, 11, 27, 18);
-paint('tower', 21, 10, 26, 12);
+paint('tower', 21, 8, 26, 12);
 scenery.push({ x: 23, y: 12, type: 'tower' });
 
 const pondBanks = [[37, 41], [35, 43], [34, 44], [34, 44], [34, 43], [35, 43], [36, 42], [38, 40]];
@@ -87,20 +82,20 @@ for (let y = 3; y < ROWS - 1; y++) {
   if (y % 4 === 0) tree(2, y);
   if (y % 4 === 2) tree(45, y);
 }
-// for (const [x, y] of [
-//   [5, 5], [6, 6], [8, 5], [10, 6], [12, 5], [16, 5], [17, 6], [19, 5],
-//   [23, 4], [25, 5], [27, 4], [29, 6], [30, 5], [34, 4], [36, 5], [40, 5], [42, 7],
-//   [5, 9], [6, 11], [5, 14], [8, 11], [10, 9], [12, 8], [13, 12], [17, 11],
-//   [6, 17], [8, 18], [12, 18], [14, 19], [17, 19], [18, 21], [21, 21], [26, 22],
-//   [4, 21], [5, 23], [4, 26], [6, 28], [8, 29], [13, 29], [16, 28], [18, 27],
-//   [20, 29], [27, 28], [29, 29], [31, 28], [33, 29], [41, 29], [44, 29],
-//   [29, 9], [31, 11], [35, 12], [37, 13], [42, 12], [43, 14], [42, 17], [44, 18],
-//   [35, 17], [32, 20], [32, 23], [33, 27], [44, 27],
-// ]) tree(x, y);
+for (const [x, y] of [
+  [5, 5], [6, 6], [8, 5], [10, 6], [12, 5], [16, 5], [17, 6], [19, 5],
+  [23, 4], [25, 5], [27, 4], [29, 6], [30, 5], [34, 4], [36, 5], [40, 5], [42, 7],
+  [5, 9], [6, 11], [5, 14], [8, 11], [10, 9], [12, 8], [13, 12], [17, 11],
+  [6, 17], [8, 18], [12, 18], [14, 19], [17, 19], [18, 21], [21, 21], [26, 22],
+  [4, 21], [5, 23], [4, 26], [6, 28], [8, 29], [13, 29], [16, 28], [18, 27],
+  [20, 29], [27, 28], [29, 29], [31, 28], [33, 29], [41, 29], [44, 29],
+  [29, 9], [31, 11], [35, 12], [37, 13], [42, 12], [43, 14], [42, 17], [44, 18],
+  [35, 17], [32, 20], [32, 23], [33, 27], [44, 27],
+]) tree(x, y);
 
-// for (const [x, y] of [[20, 13], [27, 13], [19, 17], [28, 17], [22, 21], [25, 21]]) {
-//   scenery.push({ x, y, type: 'lantern' });
-// }
+for (const [x, y] of [[20, 13], [27, 13], [19, 17], [28, 17], [22, 21], [25, 21]]) {
+  scenery.push({ x, y, type: 'lantern' });
+}
 
 for (const [id, encounter] of encounters.entries()) {
   scenery.push({ ...encounter, type: 'actor', id });
@@ -113,9 +108,9 @@ function canEnter(x, y) {
     !encounters.some(npc => npc.x === x && npc.y === y);
 }
 
-const grassColors = ['#1f2b2d', '#253233', '#232233', '#1c2629'];
-const pathColors = ['#3a334a', '#413954', '#352e45', '#3d354f'];
-const stoneColors = ['#4a4365', '#5a527b', '#3f3857', '#4e4669'];
+const grassColors = ['#7fb05b', '#82b35e', '#83b45f', '#7eaf59'];
+const pathColors = ['#d9b880', '#dcbc85', '#d5b37a', '#d9b880'];
+const stoneColors = ['#a2aea9', '#a7b4ae', '#9eaca6', '#acb8b1'];
 
 function rect(ctx, color, x, y, w, h) {
   ctx.fillStyle = color;
@@ -130,89 +125,50 @@ function drawGround(ctx, tx, ty, time) {
   const variant = seed % 4;
   const fleckX = x + 3 + ((seed >>> 5) % 8);
   const fleckY = y + 3 + ((seed >>> 12) % 9);
-  const isStairTile = ty === STAIRS.y && (tx === STAIRS.x || tx === STAIRS.x + 1);
-  
-  if (isStairTile) {
-    const isLeft = tx === STAIRS.x;
 
-    // Bingkai batu gelap & ambang pintu bawah tanah
-    rect(ctx, '#1b1629', x, y, 16, 16);
-    rect(ctx, '#090612', x + (isLeft ? 2 : 0), y + 1, 14, 14);
-
-    // Dinding samping luar (kiri di STAIRS.x, kanan di STAIRS.x + 1)
-    if (isLeft) {
-      rect(ctx, '#38304d', x, y, 2, 16);
-      rect(ctx, '#8b6bb1', x, y, 2, 2); // aksen pilar ungu redup
-    } else {
-      rect(ctx, '#2b243d', x + 14, y, 2, 16);
-      rect(ctx, '#8b6bb1', x + 14, y, 2, 2);
-    }
-
-    // Lengkung atas yang menyambung di tengah
-    rect(ctx, '#2d2540', x, y, 16, 2);
-    rect(ctx, '#362c57', x + (isLeft ? 3 : 0), y + 2, 13, 2);
-
-    // Anak tangga menurun (memanjang dari kiri ke kanan)
+  if (tx === STAIRS.x && ty === STAIRS.y) {
+    // Cool stone steps descend between brass-capped rails into the dark opening.
+    rect(ctx, '#43565b', x, y, 16, 16);
+    rect(ctx, '#222c39', x + 2, y + 1, 12, 13);
     for (let step = 0; step < 4; step++) {
-      const sy = y + 5 + step * 2;
-      const sx = isLeft ? x + 2 : x;
-      const sw = isLeft ? 14 : 14;
-      rect(ctx, ['#262038', '#372e4f', '#4b3f6b', '#65568c'][step], sx, sy, sw, 2);
-      rect(ctx, '#110d1d', sx, sy + 1, sw, 1);
+      const inset = 4 - Math.floor(step / 2);
+      rect(ctx, ['#495460', '#65757a', '#8b9a98', '#c2c7af'][step],
+        x + inset, y + 3 + step * 3, 16 - inset * 2, 2);
     }
-
-    // Pendaran void tipis di dasar tangga + garis sambungan tengah
-    rect(ctx, '#1b0f33', x + (isLeft ? 4 : 0), y + 13, 12, 2);
-    rect(ctx, '#5c3aa3', x + (isLeft ? 14 : 0), y + 5, 2, 8);
+    for (const side of [0, 14]) {
+      rect(ctx, '#6d6258', x + side, y + 1, 2, 14);
+      rect(ctx, '#e2bf7b', x + side, y + 1, 2, 2);
+    }
     return;
   }
 
   if (kind === 'water') {
-    // Inti jurang jauh lebih pekat
-    rect(ctx, '#050409', x, y, 16, 16);
-    rect(ctx, '#090712', x + 1, y + 1, 14, 14);
-
-    // Tepi menjorok (overhang) di sisi yang bersentuhan dengan rumput/daratan
-    const isGrassEdge = (col, row) => at(col, row) === 'grass' || at(col, row) === 'tall' || at(col, row) === 'flowers';
+    rect(ctx, '#459ea7', x, y, 16, 16);
     if (at(tx, ty - 1) !== 'water') {
-      const lip = isGrassEdge(tx, ty - 1) ? '#1c172b' : '#161224';
-      rect(ctx, lip, x, y, 16, 2);          // bibir atas menjorok
-      rect(ctx, '#040308', x, y + 2, 16, 3);  // bayangan jatuh di bawah bibir
-      rect(ctx, '#0d091a', x + 1, y + 5, 14, 1);
+      rect(ctx, '#466c52', x, y, 16, 2);
+      rect(ctx, '#6bc5b2', x, y + 2, 16, 2);
     }
     if (at(tx, ty + 1) !== 'water') {
-      rect(ctx, '#0c0917', x, y + 12, 16, 2);
-      rect(ctx, '#030206', x, y + 14, 16, 2);
+      rect(ctx, '#6bc5b2', x, y + 11, 16, 3);
+      rect(ctx, '#567b54', x, y + 14, 16, 2);
     }
     if (at(tx - 1, ty) !== 'water') {
-      const lip = isGrassEdge(tx - 1, ty) ? '#191426' : '#130f20';
-      rect(ctx, lip, x, y, 2, 16);          // tepi kiri menjorok
-      rect(ctx, '#040308', x + 2, y, 3, 16);  // bayangan ke kanan
+      rect(ctx, '#567b54', x, y, 2, 16);
+      rect(ctx, '#6bc5b2', x + 2, y + 2, 2, 12);
     }
     if (at(tx + 1, ty) !== 'water') {
-      const lip = isGrassEdge(tx + 1, ty) ? '#141021' : '#0f0c1b';
-      rect(ctx, lip, x + 14, y, 2, 16);
-      rect(ctx, '#040308', x + 11, y, 3, 16);
+      rect(ctx, '#567b54', x + 14, y, 2, 16);
+      rect(ctx, '#6bc5b2', x + 12, y + 2, 2, 12);
     }
-
-    // Animasi jurang tetap halus & tidak menyaingi border gelap
-    const pulse = Math.floor(time / 460) + variant;
-    const driftY = (pulse % 5) - 2;
-    const riftX = x + 3 + ((seed >>> 4) % 8);
-    const riftY = y + 6 + ((seed >>> 9) % 4);
-
-    if (pulse % 3 !== 0) {
-      rect(ctx, '#170f2b', riftX, riftY + driftY, 5, 2);
-      rect(ctx, '#331c5c', riftX + 1, riftY + driftY, 2, 1);
-    }
-    if (variant === 2) {
-      const sparkX = x + 4 + ((seed + pulse * 3) % 8);
-      const sparkY = y + 12 - ((pulse + variant) % 6);
-      rect(ctx, '#5c3aa3', sparkX, sparkY, 1, 1);
-    }
+    const phase = Math.floor(time / 230) + variant;
+    const waveX = x + 4 + (phase % 4);
+    const waveY = y + 5 + ((seed >>> 8) % 5);
+    rect(ctx, '#3e8997', x + 5, y + 11, 6, 1);
+    if (variant !== 0) rect(ctx, '#7bc5c3', waveX, waveY, phase % 2 ? 4 : 3, 1);
     if (seed % 13 === 0) {
-      rect(ctx, '#120b21', x + 5, y + 10, 6, 1);
-      rect(ctx, '#6e49b8', x + 7, y + 10, 2, 1);
+      rect(ctx, '#397c65', x + 6, y + 5, 5, 4);
+      rect(ctx, '#85ae67', x + 7, y + 5, 3, 2);
+      rect(ctx, '#f2b1bc', x + 8, y + 4, 2, 1);
     }
     return;
   }
@@ -220,240 +176,112 @@ function drawGround(ctx, tx, ty, time) {
   if (kind === 'path') {
     rect(ctx, pathColors[variant], x, y, 16, 16);
     const hasPaving = (col, row) => ['path', 'stone', 'tower'].includes(at(col, row));
-    if (!hasPaving(tx, ty - 1)) rect(ctx, '#584d6e', x, y, 16, 2);
-    if (!hasPaving(tx, ty + 1)) rect(ctx, '#231e30', x, y + 14, 16, 2);
-    if (!hasPaving(tx - 1, ty)) rect(ctx, '#584d6e', x, y, 2, 16);
-    if (!hasPaving(tx + 1, ty)) rect(ctx, '#231e30', x + 14, y, 2, 16);
+    if (!hasPaving(tx, ty - 1)) rect(ctx, '#ebca90', x, y, 16, 2);
+    if (!hasPaving(tx, ty + 1)) rect(ctx, '#b79462', x, y + 14, 16, 2);
+    if (!hasPaving(tx - 1, ty)) rect(ctx, '#edcc93', x, y, 2, 16);
+    if (!hasPaving(tx + 1, ty)) rect(ctx, '#c5a270', x + 14, y, 2, 16);
     rect(ctx, variant % 2 ? '#be9c6b' : '#f1d6a1', fleckX, fleckY, 2, 1);
     return;
   }
 
   if (kind === 'stone' || kind === 'tower') {
-    // Bingkai luar batu plaza
-    rect(ctx, '#292341', x, y, 16, 16);
+    rect(ctx, '#758b83', x, y, 16, 16);
     const isPlaza = (col, row) => ['stone', 'tower'].includes(at(col, row));
-
-    // Border sisi yang berbatasan dengan area non-plaza
-    if (!isPlaza(tx, ty - 1)) rect(ctx, '#4f4769', x, y, 16, 2);
-    if (!isPlaza(tx, ty + 1)) rect(ctx, '#251f3a', x, y + 14, 16, 2);
-    if (!isPlaza(tx - 1, ty)) rect(ctx, '#433c5c', x, y, 2, 16);
-    if (!isPlaza(tx + 1, ty)) rect(ctx, '#2c2546', x + 14, y, 2, 16);
-
-    // Ubin batu tengah + bevel gelap-terang
+    if (!isPlaza(tx, ty - 1)) rect(ctx, '#d5d4aa', x, y, 16, 2);
+    if (!isPlaza(tx, ty + 1)) rect(ctx, '#516d60', x, y + 14, 16, 2);
+    if (!isPlaza(tx - 1, ty)) rect(ctx, '#c6caa5', x, y, 2, 16);
+    if (!isPlaza(tx + 1, ty)) rect(ctx, '#596f63', x + 14, y, 2, 16);
     rect(ctx, stoneColors[variant], x + 2, y + 2, 12, 12);
-    rect(ctx, '#5a5078', x + 2, y + 2, 12, 1);
-    rect(ctx, '#403467', x + 3, y + 13, 11, 1);
-
-    // Aksentuasi lumut/retakan pucat samar di ambang depan tower
+    rect(ctx, '#c3cdc0', x + 2, y + 2, 12, 1);
+    rect(ctx, '#899d92', x + 3, y + 13, 11, 1);
     if (ty === 16 && (tx === 23 || tx === 24)) {
-      rect(ctx, '#463b5e', x + (tx === 23 ? 10 : 2), y + 4, 4, 8);
-      rect(ctx, '#243638', x + (tx === 23 ? 11 : 3), y + 6, 2, 4);
+      rect(ctx, '#d3c7a0', x + (tx === 23 ? 10 : 2), y + 4, 4, 8);
     }
     return;
   }
 
   const dense = kind === 'tall';
-  rect(ctx, dense ? '#343a31' : grassColors[variant], x, y, 16, 16);
-  if (dense || seed % 7 === 0) {
+  rect(ctx, dense ? '#75a858' : grassColors[variant], x, y, 16, 16);
+  if (dense || variant > 0) {
     const sway = (Math.floor(time / 200) + variant) % 4 === 0 ? 1 : 0;
-    rect(ctx, '#413169', fleckX, fleckY, 3, 3);
-    rect(ctx, '#667953', fleckX + (dense ? sway : 0), fleckY - 1, 1, 2);
+    rect(ctx, '#619c51', fleckX, fleckY, 3, 3);
+    rect(ctx, '#a0c775', fleckX + (dense ? sway : 0), fleckY - 1, 1, 2);
     if (dense) {
-      rect(ctx, '#2b253d', x + 3, y + 12, 5, 2);
-      rect(ctx, '#3b3252', x + 3 + sway, y + 9, 1, 3);
-      rect(ctx, '#4d3f6b', x + 6 + sway, y + 10, 1, 2);
+      rect(ctx, '#579250', x + 3, y + 12, 5, 2);
+      rect(ctx, '#a6cc77', x + 3 + sway, y + 9, 1, 3);
+      rect(ctx, '#91be69', x + 6 + sway, y + 10, 1, 2);
     }
   }
-  if ((kind === 'flowers' || kind === 'flower') && variant !== 0) {
-    // Bayangan tipis di bawah tulang/tengkorak
-    rect(ctx, '#0b0814', fleckX, fleckY + 4, 6, 1);
-
-    if (variant === 1 || variant === 3) {
-      // Tengkorak sederhana (kubah + rahang + 2 mata)
-      rect(ctx, '#9f96ad', fleckX + 1, fleckY, 4, 3);
-      rect(ctx, '#c8c0d4', fleckX + 2, fleckY, 2, 1);
-      rect(ctx, '#6e657d', fleckX + 2, fleckY + 3, 2, 1);
-      rect(ctx, '#140f21', fleckX + 1, fleckY + 1, 1, 1);
-      rect(ctx, '#140f21', fleckX + 4, fleckY + 1, 1, 1);
-    } else {
-      // Tulang menyilang/memanjang sederhana
-      rect(ctx, '#8b8299', fleckX, fleckY + 1, 6, 2);
-      rect(ctx, '#bdb4cc', fleckX + 1, fleckY + 1, 4, 1);
-      rect(ctx, '#aba2b8', fleckX - 1, fleckY, 2, 2);
-      rect(ctx, '#aba2b8', fleckX + 5, fleckY + 2, 2, 2);
-    }
-
-    if (variant === 3) {
-      // Fragmen tulang kecil di samping
-      rect(ctx, '#8b8299', x + 11, y + 5, 3, 1);
-      rect(ctx, '#bdb4cc', x + 12, y + 5, 1, 1);
-    }
+  if (kind === 'flowers' && variant !== 0) {
+    const petals = ['#f4d881', '#f7d681', '#eb9d9e', '#f5e7c6'];
+    rect(ctx, '#547d47', fleckX + 1, fleckY + 1, 1, 3);
+    rect(ctx, petals[variant], fleckX, fleckY - 1, 3, 3);
+    rect(ctx, '#cb8757', fleckX + 1, fleckY, 1, 1);
+    if (variant === 3) rect(ctx, '#f4d881', x + 12, y + 4, 2, 2);
   }
 }
 
 function drawTree(ctx, x, y, lighter) {
-  // Bayangan dasar & tanah berkabut gelap
-  rect(ctx, '#161321', x - 3, y + 9, 22, 5);
-  rect(ctx, '#241e33', x - 1, y + 10, 18, 2);
-
-  // Batang pohon mati/lapuk & akar menjalar
-  rect(ctx, '#1b1724', x + 4, y + 1, 8, 12);
-  rect(ctx, '#352e45', x + 6, y + 2, 4, 10);
-  rect(ctx, '#251e30', x + 1, y + 7, 4, 4);
-  rect(ctx, '#251e30', x + 11, y + 6, 5, 5);
-  rect(ctx, '#564d6b', x + 7, y + 4, 1, 7);
-
-  // Kanopi tipis & tidak rata (siluet ranting mati)
-  rect(ctx, '#181426', x - 2, y - 9, 19, 13);
-  rect(ctx, '#181426', x + 2, y - 14, 11, 19);
-  rect(ctx, '#181426', x - 4, y - 4, 24, 6);
-  rect(ctx, '#28203d', x - 1, y - 11, 15, 11);
-  rect(ctx, '#28203d', x + 4, y - 13, 7, 13);
-
-  // Ranting mencuat ke samping & atas
-  rect(ctx, '#3b2f57', x - 4, y - 6, 5, 2);
-  rect(ctx, '#3b2f57', x + 15, y - 8, 5, 2);
-  rect(ctx, '#3b2f57', x + 8, y - 16, 2, 4);
-
-  // Dedaunan layu / pendaran hantu (tergantung `lighter`)
-  const leaves = lighter ? '#4e3578' : '#33284d';
-  const highlight = lighter ? '#9b6bff' : '#5e4a82';
-  rect(ctx, leaves, x, y - 8, 13, 6);
-  rect(ctx, leaves, x + 4, y - 11, 7, 9);
-  rect(ctx, highlight, x + 2, y - 9, 4, 2);
-  rect(ctx, highlight, x + 11, y - 5, 2, 1);
-  rect(ctx, '#243a3a', x + 14, y - 2, 4, 2); // lumut pucat samar
-
-  // Mata hantu kecil di batang saat `lighter` aktif
-  if (lighter) {
-    rect(ctx, '#120d1c', x + 5, y + 4, 6, 3);
-    rect(ctx, '#e0aaff', x + 6, y + 5, 1, 1);
-    rect(ctx, '#e0aaff', x + 9, y + 5, 1, 1);
-  }
+  rect(ctx, '#64904f', x - 3, y + 9, 22, 5);
+  rect(ctx, '#575043', x + 5, y + 2, 6, 11);
+  rect(ctx, '#9a7951', x + 6, y + 5, 2, 7);
+  rect(ctx, '#315c47', x - 1, y - 8, 18, 14);
+  rect(ctx, '#315c47', x + 3, y - 13, 10, 21);
+  rect(ctx, '#315c47', x - 4, y - 3, 24, 7);
+  rect(ctx, '#3a7752', x - 3, y - 4, 22, 7);
+  rect(ctx, '#3a7752', x + 1, y - 10, 15, 15);
+  rect(ctx, '#3a7752', x + 5, y - 12, 7, 15);
+  const leaves = lighter ? '#65a15a' : '#548f55';
+  rect(ctx, leaves, x - 1, y - 6, 15, 6);
+  rect(ctx, leaves, x + 3, y - 10, 9, 12);
+  rect(ctx, '#7ab367', x + 3, y - 8, 6, 2);
+  rect(ctx, '#7ab367', x + 1, y - 5, 3, 2);
+  rect(ctx, '#8dba6b', x + 10, y - 4, 2, 1);
+  rect(ctx, '#4b8753', x + 15, y - 1, 3, 2);
 }
 
 function drawTower(ctx) {
   const x = 21 * TILE;
   const y = 8 * TILE;
   const put = (color, dx, dy, w, h) => rect(ctx, color, x + dx, y + dy, w, h);
-
-  // Bayangan dasar & tanah (menjaga lebar/tinggi asli)
-  put('#12101a', -6, 76, 108, 4);
-  put('#1d1b29', 0, 73, 96, 4);
-
-  // Badan kastil utama (gelap kebiruan/keunguan)
-  put('#151420', 18, 22, 60, 55);
-  put('#252336', 20, 24, 56, 52);
-  put('#312e45', 24, 24, 42, 48);
-  put('#1c1a29', 66, 24, 10, 50);
-
-  // Tekstur bata gelap pada dinding tengah
-  for (let row = 28; row < 72; row += 6) {
-    put('#171622', 20, row, 56, 1);
-    const startCol = (row / 6) % 2 === 0 ? 23 : 29;
-    for (let col = startCol; col < 74; col += 11) {
-      put('#3d3a54', col, row - 4, 1, 4);
+  put('#687f72', -6, 70, 108, 10);
+  put('#3d5256', 2, 15, 92, 62);
+  put('#839c9a', 5, 17, 86, 55);
+  put('#a9bab0', 11, 17, 56, 53);
+  put('#738d8b', 69, 17, 21, 54);
+  for (let row = 26; row < 69; row += 8) {
+    put('#92aaa3', 8, row, 79, 1);
+    for (let col = row % 16 ? 13 : 21; col < 90; col += 15) {
+      put('#92aaa3', col, row - 6, 1, 6);
     }
   }
-
-  // Merlon & pagar besi di atap tengah
-  put('#161421', 17, 19, 62, 6);
-  put('#37344d', 19, 20, 58, 3);
-  for (const bx of [18, 28, 38, 48, 58, 68, 76]) {
-    put('#262338', bx, 16, 4, 5);
-    put('#5a5478', bx + 1, 16, 1, 2);
-  }
-  for (const sx of [23, 25, 33, 35, 62, 64, 71, 73]) {
-    put('#4b4766', sx, 13, 1, 7);
-    put('#8b78b8', sx, 12, 1, 2);
-  }
-
-  // Orb & sabit gelap di puncak tengah
-  put('#241d38', 41, 16, 14, 5);
-  put('#3c2d5e', 40, 13, 3, 5);
-  put('#3c2d5e', 53, 13, 3, 5);
-  put('#181326', 43, 9, 10, 9);
-  put('#6f42c1', 45, 10, 6, 6);
-  put('#c792ea', 46, 11, 2, 2);
-
-  // Menara kiri & kanan + atap kerucut + api ungu
   for (const side of [0, 77]) {
-    // Badan menara
-    put('#151420', side, 25, 19, 52);
-    put('#29273d', side + 2, 26, 15, 49);
-    put('#393652', side + 2, 26, 4, 48);
-    put('#1c1a29', side + 13, 26, 4, 49);
-
-    // Mahkota menara (machicolation)
-    put('#171524', side - 2, 22, 23, 6);
-    put('#3a3754', side - 1, 23, 21, 2);
-    for (let mx = side - 1; mx < side + 19; mx += 4) {
-      put('#12101c', mx, 26, 2, 2);
-    }
-
-    // Atap kerucut ungu gelap
-    put('#24193d', side + 1, 19, 17, 4);
-    put('#2e204d', side + 3, 15, 13, 5);
-    put('#3b2861', side + 5, 11, 9, 5);
-    put('#4b3378', side + 7, 8, 5, 4);
-    put('#24193d', side + 13, 15, 4, 6);
-
-    // Api ungu di ujung menara
-    put('#5e35b1', side + 8, 5, 3, 4);
-    put('#9c4dcc', side + 9, 2, 2, 4);
-    put('#e0aaff', side + 9, 0, 1, 2);
-
-    // Jendela bercahaya ungu di menara
-    put('#1b1629', side + 6, 37, 7, 14);
-    put('#6a2c91', side + 7, 38, 5, 12);
-    put('#b565ff', side + 8, 39, 3, 9);
-    put('#f3d9ff', side + 9, 41, 1, 4);
-
-    // Celah panah bawah
-    put('#12101b', side + 8, 59, 3, 8);
-    put('#3b3754', side + 8, 66, 3, 1);
+    put('#455c60', side, 12, 19, 63);
+    put('#8ea7a2', side + 2, 17, 15, 54);
+    put('#bac9ba', side + 2, 17, 4, 54);
+    put('#50676e', side + 6, 38, 7, 13);
+    put('#7faaa7', side + 7, 39, 2, 9);
+    put('#455c60', side - 2, 12, 23, 8);
+    put('#b3c2b6', side - 2, 11, 23, 3);
   }
-
-  // Jendela kaca patri di tengah atas
-  put('#191726', 43, 30, 10, 14);
-  put('#35314d', 44, 31, 8, 12);
-  put('#8e44ad', 45, 32, 6, 10);
-  put('#5eead4', 46, 34, 2, 2);
-  put('#fde047', 48, 36, 2, 2);
-  put('#c084fc', 46, 38, 4, 3);
-
-  // Celah jendela kecil mengapit kaca patri
-  for (const wx of [31, 61]) {
-    put('#161421', wx, 33, 5, 10);
-    put('#2d2a42', wx + 1, 34, 3, 8);
-    put('#565078', wx + 1, 41, 3, 2);
-  }
-
-  // Banner ungu bermotif mata di kiri & kanan gerbang
-  for (const bx of [27, 60]) {
-    put('#4a3b2c', bx - 1, 46, 11, 2); // batang gantung
-    put('#332154', bx, 48, 9, 14);
-    put('#4b317a', bx + 1, 49, 7, 12);
-    put('#24163d', bx, 62, 3, 3);
-    put('#24163d', bx + 6, 62, 3, 3);
-    // Ikon mata sederhana
-    put('#c49bff', bx + 2, 54, 5, 2);
-    put('#1c1130', bx + 4, 54, 1, 2);
-  }
-
-  // Gerbang lengkung & jeruji dengan pendaran ungu-hijau
-  put('#191724', 37, 48, 22, 29);
-  put('#36324d', 39, 50, 18, 27);
-  put('#161124', 41, 52, 14, 25);
-  put('#5b21b6', 42, 54, 12, 22); // glow ungu
-  put('#2e6f5e', 49, 64, 5, 12);  // aksen hijau samar di bawah
-  put('#120f1c', 42, 53, 12, 4);
-
-  // Jeruji besi vertikal & kunci tengah
-  for (let gx = 42; gx <= 53; gx += 2) {
-    put('#242133', gx, 53, 1, 24);
-  }
-  put('#4b4663', 47, 64, 3, 4);
+  put('#3e5965', 16, 13, 64, 12);
+  put('#4d7480', 20, 9, 56, 10);
+  put('#5b8790', 25, 5, 46, 9);
+  put('#719c9c', 31, 1, 34, 7);
+  put('#8ab1aa', 38, 0, 20, 4);
+  put('#86a8a3', 20, 18, 56, 2);
+  put('#526b70', 16, 23, 64, 4);
+  put('#4e6364', 38, 44, 20, 31);
+  put('#4e6364', 42, 41, 12, 6);
+  put('#d0bc91', 40, 46, 16, 27);
+  put('#d0bc91', 43, 43, 10, 6);
+  put('#594e49', 43, 49, 10, 24);
+  put('#8b664e', 44, 50, 4, 22);
+  put('#d8be72', 49, 62, 2, 2);
+  put('#c0bda6', 35, 74, 26, 2);
+  put('#92a39a', 33, 77, 30, 2);
+  put('#486c72', 44, 29, 8, 9);
+  put('#82bab2', 46, 30, 4, 6);
 }
 
 function drawLantern(ctx, x, y) {
@@ -478,7 +306,7 @@ function drawSignpost(ctx, x, y, image) {
 function drawActor(ctx, actor, image, time) {
   const x = actor.x * TILE;
   const y = actor.y * TILE;
-  const slime = actor.sprite === 'ghost';
+  const slime = actor.sprite === 'moss-monster';
   const bob = slime && (Math.floor(time / 220) + actor.id) % 5 === 0 ? 1 : 0;
   rect(ctx, '#32584455', x + 3, y + 12, 10, 3);
   if (image?.complete && image.naturalWidth) {
@@ -506,16 +334,12 @@ export class Courtyard {
     this.player = { x: SPAWN[0], y: SPAWN[1], sprite: 'penjinak', actor: createPenjinak() };
     this.sprites = {};
     if (typeof Image !== 'undefined') {
-      for (const name of ['tella', 'ghost', 'tombstone']) {
+      for (const name of ['trainer', 'moss-monster', 'polban-sign']) {
         const image = new Image();
         image.src = new URL(`./sprites/${name}.png`, import.meta.url).href;
         this.sprites[name] = image;
       }
     }
-  }
-
-  setRank(rank) {
-    setPenjinakWinning(this.player.actor, rank === 'raja');
   }
 
   // Move by whole tiles, stopping at the first obstacle. Diagonals need both side tiles clear.
@@ -592,7 +416,7 @@ export class Courtyard {
         case 'tree': drawTree(ctx, x, y, (prop.x + prop.y) % 3 === 0); break;
         case 'tower': drawTower(ctx); break;
         case 'lantern': drawLantern(ctx, x, y); break;
-        case 'signpost': drawSignpost(ctx, x, y, this.sprites['tombstone']); break;
+        case 'signpost': drawSignpost(ctx, x, y, this.sprites['polban-sign']); break;
         case 'player': drawPenjinak(ctx, prop.actor, x + TILE / 2, y + TILE - 2, time); break;
         case 'actor': drawActor(ctx, prop, this.sprites[prop.sprite], time); break;
       }
