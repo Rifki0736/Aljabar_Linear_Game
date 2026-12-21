@@ -1,4 +1,5 @@
 mod lab;
+mod vector_bridge;
 use argon2::{
     password_hash::{
         Error as PasswordError, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
@@ -61,8 +62,12 @@ struct Progress {
     weather: i64,
     catches: Vec<i64>,
     is_winning: bool,
+
     #[serde(flatten)]
     lab: LabFlags,
+
+    #[serde(flatten)]
+    bridge: vector_bridge::BridgeProgress,
 }
 
 #[derive(Deserialize)]
@@ -168,6 +173,9 @@ fn migrate_schema(conn: &mut Connection) -> rusqlite::Result<()> {
         ),(
             "05_character_winning.sql",
             include_str!("../../migrations/05_character_winning.sql"),
+        ),(
+            "06_vector_bridge.sql",
+            include_str!("../../migrations/06_vector_bridge.sql"),
         ),
     ] {
         let applied = tx.query_row(
@@ -205,6 +213,8 @@ async fn main() {
         .route("/api/lab", post(lab_attempt))
         .route("/api/progress", post(save_progress))
         .route("/api/battle-logs", get(battle_logs))
+        .route("/api/vectors/pickup",post(vector_bridge::pickup),)
+        .route("/api/bridge/solve", post(vector_bridge::solve),)
         .fallback_service(ServeDir::new(&public_dir))
         .with_state(Arc::new(AppState {
             db: Mutex::new(conn),
@@ -398,6 +408,7 @@ fn read_progress(conn: &Connection, user_id: i64) -> rusqlite::Result<StateRespo
             catches,
             is_winning,
             lab: LabFlags::load(conn, user_id)?,
+            bridge: vector_bridge::BridgeProgress::load(conn,user_id,)?,
         },
     })
 }

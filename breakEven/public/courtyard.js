@@ -10,13 +10,34 @@ const ROWS = 32;
 const WIDTH = 240;
 const HEIGHT = 160;
 const SPAWN = [8, 24];
-const STAIRS = { x: 23, y: 13 };
-const SIGNPOST = { x: 22, y: 14, type: 'signpost' };
+const STAIRS = { x: 36, y: 8 };
+const SIGNPOST = { x: 34, y: 9, type: 'signpost' };
+
+const VECTOR_SPAWNS = [
+  { id: 0, x: 9,  y: 22 },
+  { id: 1, x: 14, y: 15 },
+  { id: 2, x: 21, y: 24 },
+  { id: 3, x: 30, y: 22 }
+];
+
+const BRIDGE = {
+  x: 39,
+  startY: 20,
+  endY: 27
+};
+
+const BRIDGE_BUILD_MS = 1200;
+
+function isBridgeTile(x, y) {
+  return x === BRIDGE.x
+    && y >= BRIDGE.startY
+    && y <= BRIDGE.endY;
+}
 
 export const encounterNames = Object.freeze(['tella', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
 
 const encounters = [
-  { x: 26, y: 14, sprite: 'tella' },
+  { x: 39,y: 9,sprite: 'tella' },
   { x: 11, y: 11, sprite: 'ghost' },
   { x: 38, y: 18, sprite: 'ghost', filter: 'hue-rotate(95deg)' },
   { x: 10, y: 24, sprite: 'ghost', filter: 'hue-rotate(295deg)' },
@@ -42,29 +63,32 @@ function at(x, y) {
 // paint('flowers', 6, 22, 16, 26);
 // paint('flowers', 8, 27, 13, 28);
 // paint('flowers', 28, 10, 31, 13);
-paint('flowers', 32, 6, 38, 8);
+//paint('flowers', 32, 6, 38, 8);
 
 //jalan tanah
-paint('path', 9, 12, 10, 23);
-paint('path', 9, 15, 20, 16);
-paint('path', 14, 9, 15, 16);
-paint('path', 14, 8, 21, 9);
-paint('path', 8, 23, 11, 25);
-paint('path', 10, 24, 24, 25);
-paint('path', 23, 16, 24, 30);
-paint('path', 27, 15, 40, 16);
-paint('path', 32, 9, 33, 16);
-paint('path', 32, 9, 40, 10);
-paint('path', 39, 10, 40, 18);
-paint('path', 37, 17, 40, 18);
-paint('path', 29, 16, 30, 25);
-paint('path', 23, 24, 31, 25);
-paint('path', 30, 25, 33, 26);
+// paint('path', 9, 12, 10, 23);
+// paint('path', 9, 15, 20, 16);
+// paint('path', 14, 9, 15, 16);
+// paint('path', 14, 8, 21, 9);
+// paint('path', 8, 23, 11, 25);
+// paint('path', 10, 24, 24, 25);
+// paint('path', 23, 16, 24, 30);
+// paint('path', 27, 15, 40, 16);
+// paint('path', 32, 9, 33, 16);
+// paint('path', 32, 9, 40, 10);
+// paint('path', 39, 10, 40, 18);
+// paint('path', 37, 17, 40, 18);
+// paint('path', 29, 16, 30, 25);
+// paint('path', 23, 24, 31, 25);
+// paint('path', 30, 25, 33, 26);
 
-paint('stone', 19, 12, 28, 17);
-paint('stone', 20, 11, 27, 18);
-paint('tower', 21, 10, 26, 12);
-scenery.push({ x: 23, y: 12, type: 'tower' });
+paint('stone', 32, 7, 32, 9);
+paint('stone', 33, 6, 33, 10);
+paint('stone', 34, 8, 39, 11);
+paint('stone', 41, 7, 41, 9);
+paint('stone', 40, 6, 40, 10);
+paint('tower', 34, 5, 39, 7);
+scenery.push({ x: 34, y: 3, type: 'tower' });
 
 const pondBanks = [[37, 41], [35, 43], [34, 44], [34, 44], [34, 43], [35, 43], [36, 42], [38, 40]];
 pondBanks.forEach(([left, right], row) => paint('water', left, 20 + row, right, 20 + row));
@@ -77,15 +101,17 @@ function tree(x, y) {
 // A continuous treeline frames the map, with a few trunks set into the clearing.
 for (let x = 1; x < COLUMNS - 1; x++) {
   tree(x, 1);
-  if (x % 3 === 1) tree(x, 2);
-  if (x < 22 || x > 25) tree(x, ROWS - 1);
+  // if (x % 3 === 1) tree(x, 2);
+  tree(x, ROWS-1);
 }
-tree(46, 2);
-for (let y = 3; y < ROWS - 1; y++) {
+tree(23, 2);
+tree(24, 2);
+
+for (let y = 2; y < ROWS - 1; y++) {
   tree(1, y);
   tree(46, y);
-  if (y % 4 === 0) tree(2, y);
-  if (y % 4 === 2) tree(45, y);
+  // if (y % 4 === 0) tree(2, y);
+  // if (y % 4 === 2) tree(45, y);
 }
 // for (const [x, y] of [
 //   [5, 5], [6, 6], [8, 5], [10, 6], [12, 5], [16, 5], [17, 6], [19, 5],
@@ -106,11 +132,28 @@ for (const [id, encounter] of encounters.entries()) {
   scenery.push({ ...encounter, type: 'actor', id });
 }
 
-function canEnter(x, y) {
-  return x > 0 && x < COLUMNS - 1 && y > 0 && y < ROWS - 1 &&
-    !['tower', 'tree', 'water'].includes(at(x, y)) &&
+function canEnter(x, y, bridgeReady = false) {
+  const terrainType = at(x, y);
+
+  return (
+    x > 0 &&
+    x < COLUMNS - 1 &&
+    y > 0 &&
+    y < ROWS - 1 &&
+
+    !['tower', 'tree'].includes(terrainType) &&
+
+    (
+      terrainType !== 'water' ||
+      (bridgeReady && isBridgeTile(x, y))
+    ) &&
+
     (x !== SIGNPOST.x || y !== SIGNPOST.y) &&
-    !encounters.some(npc => npc.x === x && npc.y === y);
+
+    !encounters.some(
+      npc => npc.x === x && npc.y === y
+    )
+  );
 }
 
 const grassColors = ['#1f2b2d', '#253233', '#232233', '#1c2629'];
@@ -332,9 +375,11 @@ function drawTree(ctx, x, y, lighter) {
   }
 }
 
-function drawTower(ctx) {
-  const x = 21 * TILE;
-  const y = 8 * TILE;
+function drawTower(ctx, X, Y) {
+  // Jika badan utama kastil (lebar ~96px, tinggi ~80px) ingin berpusat di area tower (34..39, 5..7)
+  // atau tepat menempel di pojok (X, Y):
+  const x = X * TILE;
+  const y = Y * TILE;
   const put = (color, dx, dy, w, h) => rect(ctx, color, x + dx, y + dy, w, h);
 
   // Bayangan dasar & tanah (menjaga lebar/tinggi asli)
@@ -504,6 +549,12 @@ export class Courtyard {
     this.ctx = canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
     this.player = { x: SPAWN[0], y: SPAWN[1], sprite: 'penjinak', actor: createPenjinak() };
+    this.vectorCatalog = [];
+    this.vectorIds = new Set();
+
+    this.bridgeOpen = false;
+    this.bridgeBuiltAt = null;
+
     this.sprites = {};
     if (typeof Image !== 'undefined') {
       for (const name of ['tella', 'ghost', 'tombstone']) {
@@ -518,6 +569,87 @@ export class Courtyard {
     setPenjinakWinning(this.player.actor, rank === 'raja');
   }
 
+  setVectorCatalog(items) {
+    this.vectorCatalog = items;
+  }
+
+  // Memperbarui progres dari respons backend.
+  setVectorProgress(data, animate = false) {
+    this.vectorIds = new Set(data.vector_ids || []);
+
+    const wasOpen = this.bridgeOpen;
+
+    this.bridgeOpen = data.bridge_open === true;
+
+    if (!this.bridgeOpen) {
+      this.bridgeBuiltAt = null;
+    } else if (!wasOpen) {
+      this.bridgeBuiltAt = animate
+        ? performance.now()
+        : null;
+    }
+  }
+
+  // Mengambil data vektor yang dimiliki pemain.
+  vectorInventory() {
+    return this.vectorCatalog.filter(
+      item => this.vectorIds.has(item.id)
+    );
+  }
+
+  // Memeriksa apakah pemain berada di atas item vektor.
+  vectorAtPlayer() {
+    const spawn = VECTOR_SPAWNS.find(
+      item =>
+        item.x === this.player.x &&
+        item.y === this.player.y &&
+        !this.vectorIds.has(item.id)
+    );
+
+    if (!spawn) {
+      return null;
+    }
+
+    return this.vectorCatalog.find(
+      item => item.id === spawn.id
+    ) || null;
+  }
+
+  // Memeriksa apakah pemain berada di tepi jembatan.
+  nearBridge() {
+    const { x, y } = this.player;
+
+    return !this.bridgeOpen &&
+      x === BRIDGE.x &&
+      (
+        y === BRIDGE.startY - 1 ||
+        y === BRIDGE.endY + 1
+      );
+  }
+
+  // Persentase konstruksi jembatan antara 0 dan 1.
+  bridgeProgress(time = performance.now()) {
+    if (!this.bridgeOpen) {
+      return 0;
+    }
+
+    if (this.bridgeBuiltAt === null) {
+      return 1;
+    }
+
+    return Math.min(
+      1,
+      Math.max(
+        0,
+        (time - this.bridgeBuiltAt) / BRIDGE_BUILD_MS
+      )
+    );
+  }
+
+  bridgeReady() {
+    return this.bridgeProgress() >= 1;
+  }
+
   // Move by whole tiles, stopping at the first obstacle. Diagonals need both side tiles clear.
   move(dx, dy) {
     if (!Number.isSafeInteger(dx) || !Number.isSafeInteger(dy)) return false;
@@ -529,8 +661,21 @@ export class Courtyard {
       const y = startY + Math.sign(dy) * Math.round(step * Math.abs(dy) / steps);
       const prevX = this.player.x;
       const prevY = this.player.y;
-      if (!canEnter(x, y) || (x !== prevX && y !== prevY &&
-          (!canEnter(x, prevY) || !canEnter(prevX, y)))) break;
+      const bridgeReady = this.bridgeReady();
+
+      if (
+        !canEnter(x, y, bridgeReady) ||
+        (
+          x !== prevX &&
+          y !== prevY &&
+          (
+            !canEnter(x, prevY, bridgeReady) ||
+            !canEnter(prevX, y, bridgeReady)
+          )
+        )
+      ) {
+        break;
+      }
       this.player.x = x;
       this.player.y = y;
     }
@@ -564,6 +709,137 @@ export class Courtyard {
     };
   }
 
+  drawVectorItems(ctx, time) {
+    ctx.save();
+
+    for (const spawn of VECTOR_SPAWNS) {
+      if (this.vectorIds.has(spawn.id)) {
+        continue;
+      }
+
+      const item = this.vectorCatalog.find(
+        vector => vector.id === spawn.id
+      );
+
+      if (!item) {
+        continue;
+      }
+
+      const x = spawn.x * TILE + 8;
+      const y = spawn.y * TILE + 8;
+
+      const bob = Math.round(
+        Math.sin(time / 250 + spawn.id) * 2
+      );
+
+      // Bayangan.
+      rect(ctx, '#111019', x - 5, y + 5, 10, 3);
+
+      // Badan kristal berbentuk pixel art.
+      ctx.fillStyle = '#f4c95d';
+      ctx.beginPath();
+
+      ctx.moveTo(x, y - 6 + bob);
+      ctx.lineTo(x + 5, y + bob);
+      ctx.lineTo(x, y + 6 + bob);
+      ctx.lineTo(x - 5, y + bob);
+
+      ctx.closePath();
+      ctx.fill();
+
+      rect(
+        ctx,
+        '#fff2b2',
+        x - 1,
+        y - 4 + bob,
+        2,
+        3
+      );
+
+      // Label vektor A, B, C atau D.
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+
+      ctx.fillText(
+        item.label,
+        x,
+        y - 8 + bob
+      );
+    }
+
+    ctx.restore();
+  }
+
+  drawBridge(ctx, time) {
+    const left = BRIDGE.x * TILE;
+    const top = BRIDGE.startY * TILE;
+    const bottom = (BRIDGE.endY + 1) * TILE;
+
+    const height = bottom - top;
+
+    const plankHeight = 8;
+    const plankCount = height / plankHeight;
+
+    // Tiang pada kedua ujung jembatan.
+    for (const y of [top - 3, bottom]) {
+      rect(ctx, '#61432e', left, y, 5, 3);
+      rect(ctx, '#61432e', left + 11, y, 5, 3);
+
+      rect(ctx, '#d3a66d', left, y, 1, 3);
+      rect(ctx, '#d3a66d', left + 11, y, 1, 3);
+    }
+
+    const progress = this.bridgeProgress(time);
+
+    if (progress <= 0) {
+      return;
+    }
+
+    const builtPlanks = Math.floor(
+      progress * plankCount
+    );
+
+    // Papan terbentuk dari atas ke bawah.
+    for (let i = 0; i < builtPlanks; i++) {
+      const y = top + i * plankHeight;
+
+      // Dasar papan.
+      rect(
+        ctx,
+        '#62432d',
+        left,
+        y,
+        TILE,
+        plankHeight
+      );
+
+      // Permukaan papan.
+      rect(
+        ctx,
+        '#bb8951',
+        left + 2,
+        y,
+        TILE - 4,
+        plankHeight - 1
+      );
+
+      // Highlight kayu.
+      rect(
+        ctx,
+        '#e3bb7e',
+        left + 2,
+        y,
+        1,
+        plankHeight - 1
+      );
+
+      // Paku papan.
+      rect(ctx, '#514039', left + 4, y + 2, 2, 2);
+      rect(ctx, '#514039', left + 10, y + 2, 2, 2);
+    }
+  }
+
   draw(timeMs = 0) {
     const ctx = this.ctx;
     const { cameraX, cameraY } = this.state();
@@ -577,6 +853,8 @@ export class Courtyard {
         drawGround(ctx, x, y, time);
       }
     }
+    this.drawBridge(ctx, time);
+    this.drawVectorItems(ctx, time);
 
     // Sort at the feet so walking north of a tree hides the player behind its crown.
     const visible = scenery.filter(prop => prop.type === 'tower' || (
@@ -590,8 +868,7 @@ export class Courtyard {
       const y = prop.y * TILE;
       switch (prop.type) {
         case 'tree': drawTree(ctx, x, y, (prop.x + prop.y) % 3 === 0); break;
-        case 'tower': drawTower(ctx); break;
-        case 'lantern': drawLantern(ctx, x, y); break;
+        case 'tower': drawTower(ctx, prop.x, prop.y); break;        case 'lantern': drawLantern(ctx, x, y); break;
         case 'signpost': drawSignpost(ctx, x, y, this.sprites['tombstone']); break;
         case 'player': drawPenjinak(ctx, prop.actor, x + TILE / 2, y + TILE - 2, time); break;
         case 'actor': drawActor(ctx, prop, this.sprites[prop.sprite], time); break;

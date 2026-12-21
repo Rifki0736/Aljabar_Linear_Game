@@ -101,7 +101,93 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     width: 95px;
   }
 }
+
+.vector-inventory {
+  margin-top: 0.8rem;
+  padding: 0.8rem;
+  background: #1a2831;
+  border: 1px solid #53656b;
+  border-radius: 0.6rem;
+}
+
+#vector-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+#vector-list li {
+  padding: 0.4rem 0.7rem;
+  color: #ffd787;
+  background: #2e3844;
+  border: 1px solid #8d7952;
+  border-radius: 0.3rem;
+}
+
+#bridge-dialog {
+  width: min(94vw, 34rem);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.2rem;
+  background: #1e2c37;
+  border: 1px solid #d3aa67;
+  border-radius: 0.6rem;
+  color: #f2eedf;
+}
+
+#bridge-dialog::backdrop {
+  background: #071019cb;
+}
+
+#bridge-form {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.basis-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.basis-fields label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.basis-fields input,
+.basis-fields select {
+  width: 100%;
+}
+
+#basis-feedback {
+  color: #ffd787;
+  min-height: 2em;
+}
+
+#basis-preview {
+  margin: 1rem 0;
+}
+
+#basis-plot {
+  display: block;
+  width: 100%;
+  height: 196px;
+  background: #151d28;
+}
+
+#preview-readout {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
 </style>
+
+
 <div id="login-view">
   <div class="login-scene"><canvas id="cover" width="240" height="160" aria-hidden="true"></canvas><small>Vector Valley · Sprint 04 · Laboratorium matriks</small><h1>Laboratorium Menara</h1></div>
   <form id="login" aria-labelledby="login-title">
@@ -164,6 +250,19 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
         </ul>
       </div>
     </div>
+
+    <div class="vector-inventory">
+      <strong>Inventory Vektor</strong>
+
+      <p id="vector-count">0/4 vektor terkumpul</p>
+
+      <ul id="vector-list"></ul>
+
+      <small id="bridge-status">
+        Jembatan belum terbuka
+      </small>
+    </div>
+
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -229,7 +328,101 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p id="lab-prompt"></p><form id="lab-form"><div id="lab-fields"></div><div class="row"><button class="primary" id="lab-submit">Periksa jawaban</button><button type="button" id="lab-retry" hidden>Coba simpan lagi</button></div></form>
   <p id="lab-status" role="status"></p>
 </dialog>
+
+<dialog id="bridge-dialog" aria-labelledby="bridge-title">
+
+  <h2 id="bridge-title">Jembatan Vektor</h2>
+
+  <p>
+    Pilih dua vektor yang membentuk basis R².
+    Tentukan c₁ dan c₂ sehingga
+    c₁b₁ + c₂b₂ = (4, 2).
+  </p>
+
+  <form id="bridge-form">
+
+    <div class="basis-fields">
+
+      <label>
+        Vektor pertama (b₁)
+        <select id="basis-first" required></select>
+      </label>
+
+      <label>
+        Vektor kedua (b₂)
+        <select id="basis-second" required></select>
+      </label>
+
+    </div>
+
+    <p id="basis-feedback" aria-live="polite"></p>
+
+    <div class="basis-fields">
+
+      <label>
+        Koefisien c₁
+        <input
+          id="basis-c1"
+          type="number"
+          step="any"
+          required
+        >
+      </label>
+
+      <label>
+        Koefisien c₂
+        <input
+          id="basis-c2"
+          type="number"
+          step="any"
+          required
+        >
+      </label>
+
+    </div>
+
+    <figure id="basis-preview">
+
+      <svg
+        id="basis-plot"
+        role="img"
+        aria-label="Visualisasi kombinasi linear"
+        viewBox="0 0 340 196"
+      ></svg>
+
+      <figcaption>
+        <span style="color:#7dcfff">Biru: c₁b₁</span>
+        ·
+        <span style="color:#9ece6a">Hijau: c₂b₂</span>
+        ·
+        <span style="color:#ffcf70">Target: (4, 2)</span>
+
+        <span id="preview-readout"></span>
+      </figcaption>
+
+    </figure>
+
+    <div class="row">
+      <button
+        id="bridge-solve"
+        type="submit"
+        class="primary"
+        disabled
+      >
+        Bangun jembatan
+      </button>
+
+      <button id="bridge-cancel" type="button">
+        Kembali
+      </button>
+    </div>
+
+  </form>
+
+</dialog>
+
 <script type="module">
+import { drawVectorPreview } from './vector-preview.js';
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
 import { setPenjinakWinning } from './penjinak.js';
@@ -269,6 +462,19 @@ const interaction = el('interaction');
 const towerOrigin = 'http://localhost:43108';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
+const bridgeDialog = el('bridge-dialog');
+const bridgeForm = el('bridge-form');
+
+const basisFirst = el('basis-first');
+const basisSecond = el('basis-second');
+
+const basisC1 = el('basis-c1');
+const basisC2 = el('basis-c2');
+
+const basisFeedback = el('basis-feedback');
+const bridgeSolve = el('bridge-solve');
+
+let vectorBusy = false;
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -322,8 +528,79 @@ function renderShardInventory() {
     `${total}/3 shard terkumpul`;
 }
 
+function renderVectorInventory() {
+  const inventory = field.vectorInventory();
+
+  el('vector-count').textContent =
+    `${inventory.length}/4 vektor terkumpul`;
+
+  el('vector-list').replaceChildren(
+    ...inventory.map(item => {
+
+      const li = document.createElement('li');
+
+      li.textContent =
+        `${item.label} (${item.x}, ${item.y})`;
+
+      return li;
+    })
+  );
+
+  el('bridge-status').textContent =
+    field.bridgeOpen
+      ? 'Jembatan terbuka'
+      : 'Jembatan belum terbuka';
+}
+
+async function collectVector(item) {
+  if (
+    vectorBusy ||
+    busy ||
+    pending ||
+    underground ||
+    field.vectorAtPlayer()?.id !== item.id
+  ) {
+    return;
+  }
+
+  vectorBusy = true;
+  held.clear();
+
+  render();
+
+  try {
+    const progress = await api(
+      '/api/vectors/pickup',
+      { id: item.id }
+    );
+
+    field.setVectorProgress(progress);
+
+    message.textContent =
+      `Vektor ${item.label} (${item.x}, ${item.y}) diperoleh!`;
+
+  } catch (error) {
+
+    message.textContent =
+      `Item belum tersimpan: ${error.message}. Tekan E untuk mencoba lagi.`;
+
+  } finally {
+
+    vectorBusy = false;
+    render();
+  }
+}
+
 function renderFieldStatus(state) {
   renderShardInventory();
+  renderVectorInventory();
+  const atVector = underground
+    ? null
+    : field.vectorAtPlayer();
+
+  const atBridge =
+    !underground && field.nearBridge();
+
   const nearby = underground ? null : field.nearby();
   const nearSign = !underground && field.nearSignpost();
   const stairs = !underground && field.nearStairs();
@@ -332,18 +609,49 @@ function renderFieldStatus(state) {
   const canWarp = atTowerStairs && labComplete(flags);
   const room = rooms[basement.room];
   const { x, y, cameraX, cameraY } = (underground ? basement : field).state();
-  const target = atPanel ? 'Panel matriks' : atTowerStairs ? 'Tangga menara' : stairs ? 'Tangga' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
-  const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
+  const target =
+    atVector ? `Vektor ${atVector.label}` :
+    atBridge ? 'Jembatan Vektor' :
+    atPanel ? 'Panel matriks' :
+    atTowerStairs ? 'Tangga menara' :
+    stairs ? 'Tangga' :
+    nearSign ? 'Papan POLBAN' :
+    names[nearby] || '–';  
+    const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
   el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearSign || (nearby != null && !busy && !pending));
-  interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
+  interaction.disabled =
+    checkingTower ||
+    vectorBusy ||
+    !(
+      atPanel ||
+      canWarp ||
+      stairs ||
+      nearSign ||
+      (
+        (atVector !== null ||
+        atBridge ||
+        nearby != null) &&
+        !busy &&
+        !pending
+      )
+    );
+  interaction.textContent =
+    atVector ? `Ambil vektor ${atVector.label} (E)` :
+    atBridge ? 'Periksa jembatan (E)' :
+    atPanel ? 'Buka panel (E)' :
+    atTowerStairs ? 'Naik ke menara (E)' :
+    stairs ? 'Turun ke laboratorium (E)' :
+    nearSign ? 'Baca papan POLBAN (E)' :
+    nearby == null ? 'Interaksi (E)' :
+    nearby === 0 ? 'Tantang Trainer (E)' :
+    `Dekati ${names[nearby]} (E)`;
   el('map-title').textContent = underground ? room.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = underground ? `Laboratorium Menara · B${basement.room+1}` : 'Vector Valley';
   el('lab-count').textContent = `${rooms.filter(r => flags[r.flag]).length}/4 panel`;
   if (!underground) {
-    el('map-help').textContent = 'Gunakan WASD, panah, atau tombol arah. Tangga laboratorium berada di tenggara papan POLBAN.';
-  } else {
+    el('map-help').textContent =
+      'Kumpulkan item vektor untuk membangun jembatan di sebelah timur. Gunakan WASD untuk bergerak dan E untuk berinteraksi.';  } else {
     const exit = basement.room === rooms.length - 1
       ? (labComplete(flags) ? ' Dekati tangga di kanan dan tekan E untuk naik ke menara Sprint 05.' : ' Verifikasi keempat panel untuk membuka tangga menara di kanan.')
       : (flags[room.flag] ? ' Pintu kanan terbuka.' : ' Pintu kanan terkunci.');
@@ -352,12 +660,47 @@ function renderFieldStatus(state) {
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open || panel.open || checkingTower) return;
+  if (
+    !engine ||
+    battleView ||
+    signDialog.open ||
+    panel.open ||
+    bridgeDialog.open ||
+    checkingTower ||
+    vectorBusy
+  ) {
+    return;
+  }
+
   if (underground) {
-    const transition = basement.move(dx,dy,flags);
-    if (transition === 'outside') underground = false;
-    message.textContent = transition === 'locked' ? 'Pintu terkunci. Verifikasi panel ruangan ini.' : '';
-  } else field.move(dx, dy);
+    const transition = basement.move(
+      dx,
+      dy,
+      flags
+    );
+
+    if (transition === 'outside') {
+      underground = false;
+    }
+
+    message.textContent =
+      transition === 'locked'
+        ? 'Pintu terkunci. Verifikasi panel ruangan ini.'
+        : '';
+
+  } else {
+
+    field.move(dx, dy);
+
+    // Item diambil otomatis ketika petaknya diinjak.
+    const item = field.vectorAtPlayer();
+
+    if (item && !busy && !pending) {
+      void collectVector(item);
+      return;
+    }
+  }
+
   renderFieldStatus(snapshot());
 }
 
@@ -388,7 +731,10 @@ const active = (state) => state.encounter != null && state.outcome === 'ongoing'
 function render() {
   const state = snapshot();
   const fighting = active(state);
-  const blocked = busy || Boolean(pending);
+  const blocked =
+    busy ||
+    Boolean(pending) ||
+    vectorBusy;  
   el('overworld').hidden = battleView;
   el('field-tools').hidden = battleView;
   el('battle').hidden = !battleView;
@@ -471,25 +817,34 @@ function showTurn(turn) {
 
 async function savePending() {
   if (!pending || busy) return;
+
   busy = true;
-  saveStatus = "Menyimpan";
+  saveStatus = 'Menyimpan';
   render();
+
   try {
     const { state } = await api('/api/progress', pending);
 
     flags = state;
     syncCharacterRank();
+
     if (pending.turn) showTurn(pending.turn);
+
     pending = null;
     saveStatus = 'Tersimpan';
     message.textContent = 'Progres tersimpan.';
+
   } catch (error) {
     saveStatus = 'Gagal';
+
     if (error.status === 401) {
-      message.textContent = 'Sesi berakhir. Muat ulang halaman dan login kembali.';
+      message.textContent =
+        'Sesi berakhir. Muat ulang halaman dan login kembali.';
     } else {
-      message.textContent = `Progres belum tersimpan. ${error.message}`;
+      message.textContent =
+        `Progres belum tersimpan. ${error.message}`;
     }
+
   } finally {
     busy = false;
     render();
@@ -513,8 +868,24 @@ login.addEventListener('submit', async (event) => {
     const wasm = await import('./legacy/game_wasm.js');
     matrix = await import('./pkg/game_wasm.js');
     await Promise.all([wasm.default(), matrix.default()]);
-    const { state } = await api('/api/login', Object.fromEntries(new FormData(login)));
+    const { state } = await api(
+      '/api/login',
+      Object.fromEntries(new FormData(login))
+    );
+
     flags = state;
+
+    // Memuat katalog vektor dari WASM.
+    field.setVectorCatalog(
+      JSON.parse(matrix.vector_catalog())
+    );
+
+    // Memuat progres vektor dari database.
+    field.setVectorProgress(state);
+
+    console.log('Katalog vektor:', field.vectorCatalog);
+    console.log('Inventory vektor:', [...field.vectorIds]);
+
     syncCharacterRank();
     accountName = login.elements.username.value.trim();
     const logs = await api('/api/battle-logs');
@@ -573,19 +944,64 @@ async function warpToTower() {
   }
 }
 function interact() {
-  if (!engine || battleView || signDialog.open || panel.open || checkingTower) return;
-  if (underground) {
-    if (basement.nearPanel()) openPanel();
-    else if (basement.nearTowerStairs() && labComplete(flags)) void warpToTower();
+  if (
+    !engine ||
+    battleView ||
+    signDialog.open ||
+    panel.open ||
+    bridgeDialog.open ||
+    checkingTower ||
+    vectorBusy
+  ) {
     return;
   }
-  if (field.nearStairs()) { basement.enter(0); underground = true; message.textContent = ''; render(); return; }
+
+  // Interaksi basement.
+  if (underground) {
+
+    if (basement.nearPanel()) {
+      openPanel();
+    } else if (
+      basement.nearTowerStairs() &&
+      labComplete(flags)
+    ) {
+      void warpToTower();
+    }
+
+    return;
+  }
+
+  // Interaksi item vektor.
+  const item = field.vectorAtPlayer();
+
+  if (item) {
+    void collectVector(item);
+    return;
+  }
+
+  // Interaksi jembatan.
+  if (field.nearBridge()) {
+    openBridgePuzzle();
+    return;
+  }
+
+  // Interaksi tangga basement.
+  if (field.nearStairs()) {
+    basement.enter(0);
+    underground = true;
+    message.textContent = '';
+    render();
+    return;
+  }
+
+  // Interaksi papan petunjuk.
   if (field.nearSignpost()) {
     signDialog.showModal();
   } else {
     startEncounter();
   }
 }
+
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
 el('back-to-map').addEventListener('click', () => {
@@ -599,7 +1015,20 @@ const held = new Set();
 window.addEventListener('keyup', event => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || panel.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (
+    !engine ||
+    battleView ||
+    signDialog.open ||
+    panel.open ||
+    bridgeDialog.open ||
+    vectorBusy ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.target.closest('input,select,textarea')
+  ) {
+    return;
+  }
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();
@@ -637,7 +1066,7 @@ companion.addEventListener('change', () => {
   render();
 });
 el('advance-weather').addEventListener('click', () => {
-  if (busy || pending) return;
+  if (busy || pending || vectorBusy) return;  
   try { engine.advance_weather(); persist(); }
   catch (error) { message.textContent = error instanceof WebAssembly.RuntimeError ? 'Mesin permainan bawaan mengalami gangguan. Muat ulang halaman dan masuk kembali.' : error.message; }
 });
@@ -708,5 +1137,248 @@ el('lab-retry').addEventListener('click',saveLab);
 el('lab-close').addEventListener('click',() => panel.close());
 panel.addEventListener('cancel',event => { if (labSaving) event.preventDefault(); });
 panel.addEventListener('close',() => el('field').focus());
+
+function selectedBasis() {
+  const inventory = field.vectorInventory();
+
+  const a = inventory.find(
+    item => String(item.id) === basisFirst.value
+  );
+
+  const b = inventory.find(
+    item => String(item.id) === basisSecond.value
+  );
+
+  return { a, b };
+}
+
+function refreshVectorPreview() {
+  const { a, b } = selectedBasis();
+
+  const dependent = Boolean(
+    a &&
+    b &&
+    !matrix.vector_basis_valid(a.id, b.id)
+  );
+
+  drawVectorPreview(
+    el('basis-plot'),
+    el('preview-readout'),
+    a,
+    b,
+    basisC1.valueAsNumber,
+    basisC2.valueAsNumber,
+    dependent
+  );
+}
+
+function checkBridgeBasis() {
+  const inventory = field.vectorInventory();
+  const { a, b } = selectedBasis();
+
+  refreshVectorPreview();
+
+  bridgeSolve.disabled = true;
+
+  if (inventory.length < 2) {
+    basisFeedback.textContent =
+      'Kumpulkan minimal dua item vektor.';
+    return;
+  }
+
+  if (!a || !b) {
+    basisFeedback.textContent =
+      'Pilih dua vektor dari inventory.';
+    return;
+  }
+
+  if (!matrix.vector_basis_valid(a.id, b.id)) {
+    basisFeedback.textContent =
+      'Vektor dependen. Pasangan ini tidak membentuk basis R².';
+
+    return;
+  }
+
+  basisFeedback.textContent =
+    'Basis valid. Tentukan koefisien c₁ dan c₂.';
+
+  bridgeSolve.disabled = vectorBusy;
+}
+
+function openBridgePuzzle() {
+  if (
+    vectorBusy ||
+    busy ||
+    pending ||
+    !field.nearBridge()
+  ) {
+    return;
+  }
+
+  const inventory = field.vectorInventory();
+
+  for (const select of [basisFirst, basisSecond]) {
+
+    select.replaceChildren(
+      new Option('Pilih vektor', ''),
+
+      ...inventory.map(item =>
+        new Option(
+          `${item.label} (${item.x}, ${item.y})`,
+          String(item.id)
+        )
+      )
+    );
+  }
+
+  held.clear();
+
+  bridgeForm.reset();
+  checkBridgeBasis();
+
+  bridgeDialog.showModal();
+}
+
+basisFirst.addEventListener(
+  'change',
+  checkBridgeBasis
+);
+
+basisSecond.addEventListener(
+  'change',
+  checkBridgeBasis
+);
+
+basisC1.addEventListener(
+  'input',
+  refreshVectorPreview
+);
+
+basisC2.addEventListener(
+  'input',
+  refreshVectorPreview
+);
+
+el('bridge-cancel').addEventListener(
+  'click',
+  () => {
+    if (!vectorBusy) {
+      bridgeDialog.close();
+    }
+  }
+);
+
+bridgeDialog.addEventListener(
+  'cancel',
+  event => {
+    if (vectorBusy) {
+      event.preventDefault();
+    }
+  }
+);
+
+bridgeDialog.addEventListener(
+  'close',
+  () => {
+    held.clear();
+    el('field').focus();
+  }
+);
+
+bridgeForm.addEventListener(
+  'submit',
+  async event => {
+    event.preventDefault();
+
+    if (
+      vectorBusy ||
+      bridgeSolve.disabled ||
+      !field.nearBridge()
+    ) {
+      return;
+    }
+
+    const { a, b } = selectedBasis();
+
+    if (!a || !b) {
+      return;
+    }
+
+    const c1 = basisC1.valueAsNumber;
+    const c2 = basisC2.valueAsNumber;
+
+    // Pemeriksaan awal melalui WASM.
+    if (!matrix.vector_bridge_check(
+      a.id,
+      b.id,
+      c1,
+      c2
+    )) {
+      basisFeedback.textContent =
+        'Jawaban belum tepat. Hitung kembali kombinasi linear.';
+
+      return;
+    }
+
+    // Jawaban benar: minta konfirmasi backend.
+    vectorBusy = true;
+    bridgeSolve.disabled = true;
+
+    const controls = [
+      basisFirst,
+      basisSecond,
+      basisC1,
+      basisC2,
+      el('bridge-cancel')
+    ];
+
+    for (const control of controls) {
+      control.disabled = true;
+    }
+
+    basisFeedback.textContent =
+      'Menyimpan progres jembatan...';
+
+    render();
+
+    try {
+
+      const progress = await api(
+        '/api/bridge/solve',
+        {
+          first: a.id,
+          second: b.id,
+          c1,
+          c2
+        }
+      );
+
+      // Parameter true mengaktifkan animasi.
+      field.setVectorProgress(progress, true);
+
+      bridgeDialog.close();
+
+      message.textContent =
+        'Jawaban benar! Tunggu hingga jembatan selesai dibangun.';
+
+    } catch (error) {
+
+      basisFeedback.textContent =
+        `Gagal membangun jembatan: ${error.message}`;
+
+    } finally {
+
+      vectorBusy = false;
+      bridgeSolve.disabled = false;
+
+      for (const control of controls) {
+        control.disabled = false;
+      }
+
+      render();
+    }
+  }
+);
+
 </script>
 </html>

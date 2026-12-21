@@ -1,5 +1,12 @@
 pub mod matrix_lab;
 
+mod basis;
+mod linalg;
+mod vector_items;
+
+use linalg::Vec2;
+use vector_items::VECTOR_ITEMS;
+
 use matrix_lab::*;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -139,6 +146,92 @@ pub fn lab_check(room: u32, answers_json: &str) -> bool {
         }
         _ => false,
     }
+}
+
+#[derive(Serialize)]
+struct VectorItem {
+    id: usize,
+    label: &'static str,
+    x: f32,
+    y: f32,
+}
+
+// Mengambil nilai vektor berdasarkan ID katalog.
+fn get_vector(id: u8) -> Option<Vec2> {
+    let &(_, x, y) = VECTOR_ITEMS.get(id as usize)?;
+
+    Some(Vec2::new(x, y))
+}
+
+// Digunakan backend untuk memvalidasi ID item.
+pub fn vector_item_exists(id: u8) -> bool {
+    get_vector(id).is_some()
+}
+
+// Mengirim katalog vektor ke JavaScript.
+#[wasm_bindgen]
+pub fn vector_catalog() -> String {
+    let items: Vec<VectorItem> = VECTOR_ITEMS
+        .iter()
+        .enumerate()
+        .map(|(id, &(label, x, y))| VectorItem {
+            id,
+            label,
+            x,
+            y,
+        })
+        .collect();
+
+    serde_json::to_string(&items).unwrap()
+}
+
+// Memeriksa apakah dua vektor membentuk basis R².
+#[wasm_bindgen]
+pub fn vector_basis_valid(first: u8, second: u8) -> bool {
+    if first == second {
+        return false;
+    }
+
+    let (Some(a), Some(b)) =
+        (get_vector(first), get_vector(second))
+    else {
+        return false;
+    };
+
+    basis::spans_plane(a, b)
+}
+
+// Memeriksa jawaban koefisien kombinasi linear.
+#[wasm_bindgen]
+pub fn vector_bridge_check(
+    first: u8,
+    second: u8,
+    c1: f32,
+    c2: f32,
+) -> bool {
+    if first == second
+        || !c1.is_finite()
+        || !c2.is_finite()
+    {
+        return false;
+    }
+
+    let (Some(a), Some(b)) =
+        (get_vector(first), get_vector(second))
+    else {
+        return false;
+    };
+
+    let target = Vec2::new(4.0, 2.0);
+
+    let Some(expected) =
+        basis::coordinates_in_basis(a, b, target)
+    else {
+        return false;
+    };
+
+    (c1 - expected.x).abs() <= 1e-4
+        && (c2 - expected.y).abs() <= 1e-4
 }
 
 #[cfg(test)]
