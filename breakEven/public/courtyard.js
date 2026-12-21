@@ -21,9 +21,9 @@ const VECTOR_SPAWNS = [
 ];
 
 const BRIDGE = {
-  x: 39,
-  startY: 20,
-  endY: 27
+  x: 36,
+  startY: 18,
+  endY: 21
 };
 
 const BRIDGE_BUILD_MS = 1200;
@@ -38,9 +38,9 @@ export const encounterNames = Object.freeze(['tella', 'Slime Lumut', 'Slime Embu
 
 const encounters = [
   { x: 39,y: 9,sprite: 'tella' },
-  { x: 11, y: 11, sprite: 'ghost' },
-  { x: 38, y: 18, sprite: 'ghost', filter: 'hue-rotate(95deg)' },
-  { x: 10, y: 24, sprite: 'ghost', filter: 'hue-rotate(295deg)' },
+  // { x: 11, y: 11, sprite: 'ghost' },
+  // { x: 38, y: 18, sprite: 'ghost', filter: 'hue-rotate(95deg)' },
+  // { x: 10, y: 24, sprite: 'ghost', filter: 'hue-rotate(295deg)' },
 ];
 
 const terrain = Array.from({ length: ROWS }, () => Array(COLUMNS).fill('lawn'));
@@ -66,15 +66,15 @@ function at(x, y) {
 //paint('flowers', 32, 6, 38, 8);
 
 //jalan tanah
-// paint('path', 9, 12, 10, 23);
-// paint('path', 9, 15, 20, 16);
-// paint('path', 14, 9, 15, 16);
-// paint('path', 14, 8, 21, 9);
-// paint('path', 8, 23, 11, 25);
-// paint('path', 10, 24, 24, 25);
-// paint('path', 23, 16, 24, 30);
-// paint('path', 27, 15, 40, 16);
-// paint('path', 32, 9, 33, 16);
+paint('path', 36, 12, 37,16);
+paint('path', 35, 17, 37, 18);
+paint('path', 31, 15, 35, 16);
+paint('path', 29, 7, 31, 8);
+paint('path', 29, 9, 30, 14);
+paint('path', 30, 14, 31, 15);
+paint('path', 38, 13, 44, 14);
+paint('path', 43, 4, 44, 12);
+paint('path', 36, 2, 44, 3);
 // paint('path', 32, 9, 40, 10);
 // paint('path', 39, 10, 40, 18);
 // paint('path', 37, 17, 40, 18);
@@ -87,11 +87,13 @@ paint('stone', 33, 6, 33, 10);
 paint('stone', 34, 8, 39, 11);
 paint('stone', 41, 7, 41, 9);
 paint('stone', 40, 6, 40, 10);
-paint('tower', 34, 5, 39, 7);
+paint('tower', 34, 4, 39, 7);
 scenery.push({ x: 34, y: 3, type: 'tower' });
 
-const pondBanks = [[37, 41], [35, 43], [34, 44], [34, 44], [34, 43], [35, 43], [36, 42], [38, 40]];
-pondBanks.forEach(([left, right], row) => paint('water', left, 20 + row, right, 20 + row));
+// const pondBanks = [[21,45], [21,45]];
+// pondBanks.forEach(([left, right], row) => paint('water', left, 19 + row, right, 19 + row));
+paint('water', 21, 19, 45, 20);
+paint('water', 21, 2, 22, 18);
 
 function tree(x, y) {
   paint('tree', x, y, x, y);
@@ -104,8 +106,20 @@ for (let x = 1; x < COLUMNS - 1; x++) {
   // if (x % 3 === 1) tree(x, 2);
   tree(x, ROWS-1);
 }
-tree(23, 2);
-tree(24, 2);
+
+for (let x = 23; x <= 24; x++) {
+  for (let y = 2; y <= 18; y++) {
+    tree(x, y);
+  }
+}
+
+for (let y = 17; y <= 18; y++) {
+  for (let x = 25; x <= 45; x++) {
+    if (x < 35 || x > 37) {
+      tree(x, y);
+    }
+  }
+}
 
 for (let y = 2; y < ROWS - 1; y++) {
   tree(1, y);
@@ -113,20 +127,57 @@ for (let y = 2; y < ROWS - 1; y++) {
   // if (y % 4 === 0) tree(2, y);
   // if (y % 4 === 2) tree(45, y);
 }
-// for (const [x, y] of [
-//   [5, 5], [6, 6], [8, 5], [10, 6], [12, 5], [16, 5], [17, 6], [19, 5],
-//   [23, 4], [25, 5], [27, 4], [29, 6], [30, 5], [34, 4], [36, 5], [40, 5], [42, 7],
-//   [5, 9], [6, 11], [5, 14], [8, 11], [10, 9], [12, 8], [13, 12], [17, 11],
-//   [6, 17], [8, 18], [12, 18], [14, 19], [17, 19], [18, 21], [21, 21], [26, 22],
-//   [4, 21], [5, 23], [4, 26], [6, 28], [8, 29], [13, 29], [16, 28], [18, 27],
-//   [20, 29], [27, 28], [29, 29], [31, 28], [33, 29], [41, 29], [44, 29],
-//   [29, 9], [31, 11], [35, 12], [37, 13], [42, 12], [43, 14], [42, 17], [44, 18],
-//   [35, 17], [32, 20], [32, 23], [33, 27], [44, 27],
-// ]) tree(x, y);
+const mazeRows = [
+  '................#', // y=2  (atas terbuka, kanan tutup)
+  '.#.#..#..#.#..#.#', // y=3
+  '.#.#..#..#.#..#.#', // y=4
+  '.#....#....#....#', // y=5  (dead-end 1)
+  '.####.#.##.#.####', // y=6
+  '......#..#......#', // y=7
+  '.##.#.##.##.#.##.', // y=8
+  '.##.#.......#.##.', // y=9
+  '....#.#####.#....', // y=10
+  '.##.#.#...#.#.##.', // y=11 (dead-end 2)
+  '.##...#...#...##.', // y=12
+  '.####.#####.####.', // y=13
+  '......#...#...##.', // y=14
+  '.##.#.#.#.#.#.##.', // y=15
+  '.##.#...#...#.##.', // y=16
+  '....#.#####.#.##.', // y=17
+  '.##.#.......#.##.', // y=18 (dead-end 3)
+  '.##.#.#####.#.##.', // y=19
+  '......#...#...##.', // y=20
+  '.####.#.#.#.#####', // y=21
+  '......#...#.....#', // y=22
+  '................#', // y=23 (zona aman 3x3 spawn: x=7..9, y=23..25)
+  '................#', // y=24
+  '................#', // y=25 (exit terbuka di x=18, y=25)
+  '.####.#.###.#.###', // y=26
+  '......#...#.....#', // y=27
+  '.##.#.###.###.#.#', // y=28
+  '.##.#...........#', // y=29 (dead-end 4)
+  '................#', // y=30 (bawah terbuka, kanan tutup)
+];
 
-// for (const [x, y] of [[20, 13], [27, 13], [19, 17], [28, 17], [22, 21], [25, 21]]) {
-//   scenery.push({ x, y, type: 'lantern' });
-// }
+const mazeTrees = [];
+for (let i = 0; i < mazeRows.length; i++) {
+  const y = 2 + i;
+  const row = mazeRows[i];
+  for (let j = 0; j < row.length; j++) {
+    const x = 2 + j;
+    if (row[j] === '#') {
+      mazeTrees.push([x, y]);
+    }
+  }
+}
+
+for (const [x, y] of mazeTrees) {
+  tree(x, y);
+}
+
+for (const [x, y] of [[38, 15], [35, 14], [42, 12], [29, 15],[42,4],[31,9],]) {
+  scenery.push({ x, y, type: 'lantern' });
+}
 
 for (const [id, encounter] of encounters.entries()) {
   scenery.push({ ...encounter, type: 'actor', id });
@@ -141,7 +192,7 @@ function canEnter(x, y, bridgeReady = false) {
     y > 0 &&
     y < ROWS - 1 &&
 
-    !['tower', 'tree'].includes(terrainType) &&
+    !['tower', 'tree',].includes(terrainType) &&
 
     (
       terrainType !== 'water' ||
@@ -156,7 +207,7 @@ function canEnter(x, y, bridgeReady = false) {
   );
 }
 
-const grassColors = ['#1f2b2d', '#253233', '#232233', '#1c2629'];
+const grassColors = ['#354a45', '#3d534c', '#304343', '#445a51'];
 const pathColors = ['#3a334a', '#413954', '#352e45', '#3d354f'];
 const stoneColors = ['#4a4365', '#5a527b', '#3f3857', '#4e4669'];
 
@@ -868,7 +919,8 @@ export class Courtyard {
       const y = prop.y * TILE;
       switch (prop.type) {
         case 'tree': drawTree(ctx, x, y, (prop.x + prop.y) % 3 === 0); break;
-        case 'tower': drawTower(ctx, prop.x, prop.y); break;        case 'lantern': drawLantern(ctx, x, y); break;
+        case 'tower': drawTower(ctx, prop.x, prop.y); break;        
+        case 'lantern': drawLantern(ctx, x, y); break;
         case 'signpost': drawSignpost(ctx, x, y, this.sprites['tombstone']); break;
         case 'player': drawPenjinak(ctx, prop.actor, x + TILE / 2, y + TILE - 2, time); break;
         case 'actor': drawActor(ctx, prop, this.sprites[prop.sprite], time); break;
