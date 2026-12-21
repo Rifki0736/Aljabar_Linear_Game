@@ -185,6 +185,47 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   margin-top: 0.5rem;
   font-size: 0.85rem;
 }
+
+#npc-dialog {
+  width: min(92%, 34rem);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.2rem;
+
+  border: 2px solid #e8be7c;
+  border-radius: 0.55rem;
+
+  background: #263448;
+  color: #fff7e5;
+}
+
+#npc-dialog::backdrop {
+  background: #0c131bc4;
+}
+
+#npc-title {
+  color: #ffd787;
+}
+
+#npc-dialogue {
+  line-height: 1.65;
+}
+
+#npc-dialog form {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+#battle,
+#field-tools label:has(#companion),
+#collection,
+#stationary,
+#stationary-result {
+  display: none !important;
+}
+
 </style>
 
 
@@ -312,7 +353,10 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     <button type="button" id="stationary">Hitung peluang stasioner</button>
     <p id="stationary-result" class="prob" aria-live="polite"></p>
   </section>
-  <section><h2>Histori giliran</h2><ol class="history" id="logs" reversed></ol></section>
+  <section hidden>
+    <h2>Histori giliran</h2>
+    <ol class="history" id="logs" reversed></ol>
+</section>
 </main>
 <dialog id="sign-dialog" aria-labelledby="sign-title">
   <h2 id="sign-title">POLBAN ALIN MR</h2>
@@ -323,6 +367,22 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p>Gunakan <strong>Hitung peluang stasioner</strong> untuk mencari distribusi yang tetap setelah dikalikan dengan <var>P</var>. Vektor itu memenuhi <var>Px</var> = <var>x</var> dengan nilai eigen 1.</p>
   <form method="dialog"><button class="primary" autofocus>Tutup</button></form>
 </dialog>
+
+<dialog id="npc-dialog"
+        aria-labelledby="npc-title">
+
+  <h2 id="npc-title"></h2>
+
+  <div id="npc-dialogue"></div>
+
+  <form method="dialog">
+    <button class="primary" autofocus>
+      Tutup
+    </button>
+  </form>
+
+</dialog>
+
 <dialog id="lab-dialog" aria-labelledby="lab-title">
   <header class="map-head"><div><small id="lab-level"></small><h2 id="lab-title"></h2></div><button type="button" id="lab-close" aria-label="Tutup panel">Tutup</button></header>
   <p id="lab-prompt"></p><form id="lab-form"><div id="lab-fields"></div><div class="row"><button class="primary" id="lab-submit">Periksa jawaban</button><button type="button" id="lab-retry" hidden>Coba simpan lagi</button></div></form>
@@ -423,7 +483,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 
 <script type="module">
 import { drawVectorPreview } from './vector-preview.js';
-import { Courtyard } from './courtyard.js';
+import { Courtyard, NPCS  } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
 import { setPenjinakWinning } from './penjinak.js';
 
@@ -462,6 +522,11 @@ const interaction = el('interaction');
 const towerOrigin = 'http://localhost:43108';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
+const npcDialog = el('npc-dialog');
+
+const npcTitle = el('npc-title');
+
+const npcDialogue = el('npc-dialogue');
 const bridgeDialog = el('bridge-dialog');
 const bridgeForm = el('bridge-form');
 
@@ -602,6 +667,9 @@ function renderFieldStatus(state) {
     !underground && field.nearBridge();
 
   const nearby = underground ? null : field.nearby();
+  const npc = nearby == null
+    ? null
+    : NPCS[nearby];
   const nearSign = !underground && field.nearSignpost();
   const stairs = !underground && field.nearStairs();
   const atPanel = underground && basement.nearPanel();
@@ -616,7 +684,7 @@ function renderFieldStatus(state) {
     atTowerStairs ? 'Tangga menara' :
     stairs ? 'Tangga' :
     nearSign ? 'Papan POLBAN' :
-    names[nearby] || '–';  
+    npc?.name || '–';
     const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
   el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
   interaction.disabled =
@@ -642,9 +710,9 @@ function renderFieldStatus(state) {
     atTowerStairs ? 'Naik ke menara (E)' :
     stairs ? 'Turun ke laboratorium (E)' :
     nearSign ? 'Baca papan POLBAN (E)' :
-    nearby == null ? 'Interaksi (E)' :
-    nearby === 0 ? 'Tantang Trainer (E)' :
-    `Dekati ${names[nearby]} (E)`;
+    npc
+      ? `Bicara dengan ${npc.name} (E)`
+      : 'Interaksi (E)';
   el('map-title').textContent = underground ? room.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = underground ? `Laboratorium Menara · B${basement.room+1}` : 'Vector Valley';
@@ -664,6 +732,7 @@ function move(dx, dy) {
     !engine ||
     battleView ||
     signDialog.open ||
+    npcDialog.open ||
     panel.open ||
     bridgeDialog.open ||
     checkingTower ||
@@ -943,11 +1012,45 @@ async function warpToTower() {
     interaction.focus();
   }
 }
+
+function openNpcDialog(id) {
+  const npc = NPCS[id];
+
+  if (!npc || npcDialog.open) {
+    return;
+  }
+
+  held.clear();
+
+  // Menampilkan nama NPC.
+  npcTitle.textContent = npc.name;
+
+  // Menampilkan seluruh dialog NPC.
+  npcDialogue.replaceChildren(
+    ...npc.dialogue.map(line => {
+
+      const paragraph = document.createElement('p');
+
+      paragraph.textContent = line;
+
+      return paragraph;
+    })
+  );
+
+  npcDialog.showModal();
+}
+
+npcDialog.addEventListener('close', () => {
+  held.clear();
+  el('field').focus();
+});
+
 function interact() {
   if (
     !engine ||
     battleView ||
     signDialog.open ||
+    npcDialog.open ||
     panel.open ||
     bridgeDialog.open ||
     checkingTower ||
@@ -994,11 +1097,15 @@ function interact() {
     return;
   }
 
-  // Interaksi papan petunjuk.
   if (field.nearSignpost()) {
     signDialog.showModal();
-  } else {
-    startEncounter();
+    return;
+  }
+
+  const nearby = field.nearby();
+
+  if (nearby != null) {
+    openNpcDialog(nearby);
   }
 }
 
@@ -1019,6 +1126,7 @@ window.addEventListener('keydown', (event) => {
     !engine ||
     battleView ||
     signDialog.open ||
+    npcDialog.open ||
     panel.open ||
     bridgeDialog.open ||
     vectorBusy ||

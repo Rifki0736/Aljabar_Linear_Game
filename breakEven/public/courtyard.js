@@ -14,16 +14,16 @@ const STAIRS = { x: 36, y: 8 };
 const SIGNPOST = { x: 34, y: 9, type: 'signpost' };
 
 const VECTOR_SPAWNS = [
-  { id: 0, x: 9,  y: 22 },
-  { id: 1, x: 14, y: 15 },
-  { id: 2, x: 21, y: 24 },
-  { id: 3, x: 30, y: 22 }
+  { id: 0, x: 4,  y: 4 },
+  { id: 1, x: 9, y: 15 },
+  { id: 2, x: 5, y: 28 },
+  { id: 3, x: 15, y: 10 }
 ];
 
 const BRIDGE = {
   x: 36,
-  startY: 18,
-  endY: 21
+  startY: 19,
+  endY: 20
 };
 
 const BRIDGE_BUILD_MS = 1200;
@@ -34,14 +34,63 @@ function isBridgeTile(x, y) {
     && y <= BRIDGE.endY;
 }
 
-export const encounterNames = Object.freeze(['tella', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
-
-const encounters = [
-  { x: 39,y: 9,sprite: 'tella' },
-  // { x: 11, y: 11, sprite: 'ghost' },
-  // { x: 38, y: 18, sprite: 'ghost', filter: 'hue-rotate(95deg)' },
-  // { x: 10, y: 24, sprite: 'ghost', filter: 'hue-rotate(295deg)' },
+export const NPCS = [
+  {
+    name: 'Trainer',
+    sprite: 'tella',
+    x: 26,
+    y: 14,
+    scale: 1.2,
+    dialogue: [
+      'Selamat datang, pengelana.',
+      'Menara ini menyimpan berbagai rahasia aljabar linear.',
+      'Selesaikan setiap tantangan untuk membuktikan kemampuanmu.'
+    ]
+  },
+  {
+    name: 'Penjaga Lumut',
+    sprite: 'bing',
+    x: 10,
+    y: 23,
+    scale: 1.3,
+    dialogue: [
+      'Empat kristal vektor tersebar di pelataran ini.',
+      'Namun, tidak semua pasangan vektor dapat membentuk basis.',
+      'Pilihlah dua vektor yang bebas linear.'
+    ]
+  },
+  // {
+  //   name: 'Arwah Embun',
+  //   sprite: 'ghost',
+  //   x: 38,
+  //   y: 18,
+  //   scale: 1,
+  //   bob: true,
+  //   dialogue: [
+  //     'Dahulu, sebuah jembatan menghubungkan kedua sisi jurang.',
+  //     'Jembatan itu hanya dapat dibangun kembali dengan kekuatan kombinasi linear.',
+  //     'Temukan koordinat yang tepat untuk memulihkannya.'
+  //   ]
+  // },
+  // {
+  //   name: 'Pengelana Senja',
+  //   sprite: 'adventurer',
+  //   x: 10,
+  //   y: 24,
+  //   scale: 1,
+  //   dialogue: [
+  //     'Konon, tiga kristal tersimpan di laboratorium bawah tanah.',
+  //     'Siapa pun yang berhasil mengumpulkan ketiganya akan memperoleh kekuatan seorang raja.'
+  //   ]
+  // }
 ];
+
+// Kompatibilitas dengan mekanisme map lama.
+const encounters = NPCS;
+
+export const encounterNames = Object.freeze(
+  NPCS.map(npc => npc.name)
+);
 
 const terrain = Array.from({ length: ROWS }, () => Array(COLUMNS).fill('lawn'));
 const scenery = [SIGNPOST];
@@ -574,19 +623,70 @@ function drawSignpost(ctx, x, y, image) {
 function drawActor(ctx, actor, image, time) {
   const x = actor.x * TILE;
   const y = actor.y * TILE;
-  const slime = actor.sprite === 'ghost';
-  const bob = slime && (Math.floor(time / 220) + actor.id) % 5 === 0 ? 1 : 0;
-  rect(ctx, '#32584455', x + 3, y + 12, 10, 3);
-  if (image?.complete && image.naturalWidth) {
-    ctx.filter = actor.filter ?? 'none';
-    ctx.drawImage(image, x, y - bob, TILE, TILE);
-    ctx.filter = 'none';
+
+  const bob = actor.bob
+    ? Math.round(Math.sin(time / 250) * 2)
+    : 0;
+
+  // Tampilan sementara jika sprite belum dimuat.
+  if (!image?.complete || !image.naturalWidth) {
+    rect(ctx, '#d9a965', x + 4, y + 5, 8, 10);
     return;
   }
-  // Show a silhouette while the sprite is loading.
-  rect(ctx, '#354e4e', x + 4, y + (slime ? 8 : 4) - bob, 8, slime ? 5 : 9);
-  rect(ctx, ['#c37953', '#94b65f', '#72b8c6', '#c59869'][actor.id] ?? '#d9a965',
-    x + 5, y + (slime ? 7 : 3) - bob, 6, 5);
+
+  // Area sprite yang akan digambar.
+  const frame = actor.frame || {
+    x: 0,
+    y: 0,
+    w: image.naturalWidth,
+    h: image.naturalHeight
+  };
+
+  const scale = actor.scale ?? 1;
+
+  const ratio = Math.min(
+    (TILE * scale) / frame.w,
+    (TILE * 1.5 * scale) / frame.h
+  );
+
+  const drawWidth = Math.max(
+    1,
+    Math.round(frame.w * ratio)
+  );
+
+  const drawHeight = Math.max(
+    1,
+    Math.round(frame.h * ratio)
+  );
+
+  // Sprite berada di tengah petak.
+  const drawX = Math.round(
+    x + TILE / 2 - drawWidth / 2
+  );
+
+  // Bagian bawah sprite berada di dekat kaki karakter.
+  const drawY =
+    y + TILE - 2 - drawHeight - bob;
+
+  ctx.save();
+
+  ctx.imageSmoothingEnabled = false;
+
+  ctx.drawImage(
+    image,
+
+    frame.x,
+    frame.y,
+    frame.w,
+    frame.h,
+
+    drawX,
+    drawY,
+    drawWidth,
+    drawHeight
+  );
+
+  ctx.restore();
 }
 
 function cameraOffset(tile, anchor, viewport, mapTiles) {
@@ -608,7 +708,10 @@ export class Courtyard {
 
     this.sprites = {};
     if (typeof Image !== 'undefined') {
-      for (const name of ['tella', 'ghost', 'tombstone']) {
+      for (const name of new Set([
+        'tombstone',
+        ...NPCS.map(npc => npc.sprite)
+      ])) {
         const image = new Image();
         image.src = new URL(`./sprites/${name}.png`, import.meta.url).href;
         this.sprites[name] = image;
